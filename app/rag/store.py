@@ -62,7 +62,7 @@ def build_index(engine: Engine, jina: JinaClient) -> int:
     RagBase.metadata.create_all(engine)
     with Session(engine) as s, s.begin():   # one transaction: old index stays until new is ready
         s.query(KnowledgeChunk).delete()
-        s.add_all(KnowledgeChunk(**c.to_dict(), embedding=v) for c, v in zip(chunks, vectors))
+        s.add_all(KnowledgeChunk(**c.to_dict(), embedding=v) for c, v in zip(chunks, vectors, strict=True))
     return len(chunks)
 
 
@@ -96,7 +96,7 @@ def rrf(rankings: list[list[str]], k: int = 60,
     """
     weights = weights or [1.0] * len(rankings)
     scores: dict[str, float] = {}
-    for ranking, w in zip(rankings, weights):
+    for ranking, w in zip(rankings, weights, strict=True):
         for rank, item in enumerate(ranking, start=1):
             scores[item] = scores.get(item, 0.0) + w / (k + rank)
     return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)

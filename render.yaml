@@ -1,0 +1,32 @@
+# Render Blueprint: two free web services from the same Docker image, in Singapore (near Neon).
+services:
+  - type: web
+    name: telcoresolve-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false          # you type the value in Render's dashboard; never in git
+      - key: JINA_API_KEY
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: API_KEY
+        generateValue: true  # Render creates a random secret for the API
+
+  - type: web
+    name: telcoresolve-console
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerCommand: sh -c "streamlit run console/app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true"
+    envVars:
+      - key: API_URL
+        sync: false          # the API's public URL, e.g. https://telcoresolve-api.onrender.com
+      - key: API_KEY
+        fromService:         # the console uses the same secret the API generated
+          type: web
+          name: telcoresolve-api
+          envVarKey: API_KEY

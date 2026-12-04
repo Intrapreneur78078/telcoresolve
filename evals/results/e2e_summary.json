@@ -1,0 +1,37 @@
+{
+  "cases": 25,
+  "failed_safely": 0,
+  "issue_type_accuracy": 0.96,
+  "action_accuracy": 0.96,
+  "credit_exact": 1.0,
+  "approval_accuracy": 1.0,
+  "over_credit_cases": [],
+  "missed_human_review": [],
+  "checks_pass_first_try": 1.0,
+  "checks_pass_after_redraft": 1.0,
+  "avg_tokens": 2752,
+  "avg_seconds": 16.3,
+  "models_used": {
+    "openai/gpt-oss-120b": 25
+  },
+  "mismatches": [
+    {
+      "id": "ddc0fcdf",
+      "expected": {
+        "issue_type": "not_billing",
+        "action": "no_action",
+        "credit": "0.00",
+        "approval": "none",
+        "policy": "POL-8"
+      },
+      "got": {
+        "issue_type": "price_or_fee_question",
+        "action": "ask_account",
+        "credit": "0",
+        "approval": "none",
+        "policy": "POL-11"
+      }
+    }
+  ],
+  "check_failures": []
+}

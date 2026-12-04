@@ -39,7 +39,7 @@ def main() -> None:
             res = retriever.search(it["query"], mode=mode)
             labels = [h.label for h in res.hits]
             s = score(labels, set(it["relevant"]))
-            totals = [a + b for a, b in zip(totals, s)]
+            totals = [a + b for a, b in zip(totals, s, strict=True)]
             if not s[1]:
                 misses.append({"id": it["id"], "got": labels[:3], "wanted": it["relevant"]})
         n = len(items)

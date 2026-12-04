@@ -35,7 +35,11 @@ dev = [
 ]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
+
+[tool.ruff.lint]
+# pyflakes (F: unused imports, undefined names), pycodestyle errors (E), bugbear (B: likely bugs)
+select = ["E", "F", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

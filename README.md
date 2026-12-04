@@ -1,7 +1,65 @@
 # TelcoResolve
 
-An agentic AI workflow that resolves telecom billing complaints: it reads a real customer
-message, checks the account, looks up FCC rules, drafts a resolution, and waits for a human
-to approve any money going back.
+An agentic AI workflow that resolves **real US telecom billing complaints**. It reads a
+customer's message, checks their account, applies the company's billing policy, finds the
+relevant FCC rules, drafts a reply with citations, verifies it, and **waits for a human to
+approve any credit above $10**.
 
-Status: under construction.
+```
+complaint ─► understand (LLM) ─► account tools ─► policy engine (code) ─► knowledge (hybrid RAG + rerank)
+          ─► draft reply (LLM) ─► 7 hallucination/safety checks ─► [redraft once] ─► route
+          ─► auto (≤ $10, no money)  or  human review (> $10, legal threats, failed checks) ─► execute ─► audit
+```
+
+## What makes it production-grade
+| Requirement | How |
+|---|---|
+| Interprets a business request | LLM turns a messy tweet into a structured `Understanding` (issue type, clean search query, amount, legal flag); strict JSON schema |
+| Multi-step reasoning | LangGraph state machine, 10 steps, every path tested |
+| Enterprise knowledge | Real eCFR regulations + FCC guides + internal policy; hybrid search (pgvector + full-text), RRF, Jina reranker; policy section fetched directly by label |
+| Tools / APIs | Read-only billing tools (account, bills, outages, payments); Groq and Jina APIs |
+| Structured output | Pydantic models everywhere; Groq strict schema mode |
+| Human-in-the-loop | LangGraph `interrupt()` + Postgres checkpointer (survives restarts); reviewer name recorded; edits re-checked |
+| Hallucination checks | Citations must exist; credit must equal the policy engine's; every $ figure must come from evidence; no false promises; no PII |
+| Evaluation | Retrieval eval (4 modes), classification eval (prompt v1 → v2: 84% → 96%), end-to-end eval with safety metrics |
+| Failure handling | Retries with back-off, Groq `retry-after`, model fallback, token budget, graceful search degradation, safe "failed → human" |
+| Deployment | Docker, GitHub Actions CI, Render blueprint, Neon Postgres |
+
+**Money safety:** the LLM never decides amounts. A deterministic policy engine computes every
+credit from account data; the LLM only explains it, and code checks the explanation.
+
+## Results (25 real complaints, real agent: Groq + Jina + Neon)
+| Metric | Result |
+|---|---|
+| **Over-credit cases** (more money than policy allows) | **0** |
+| **Missed human reviews** (needed a person, went automatic) | **0** |
+| Credit amount exact to the cent | 100% |
+| Approval level correct | 100% |
+| Action correct | 96% (1 miss: a Netflix price rant asked for account details instead of no action, $0) |
+| Issue type correct | 96% |
+| Hallucination checks passed on first draft | 100% |
+| Failed runs | 0 |
+| Average cost / time per complaint | ~2,750 Groq tokens, ~16 s (free tier) |
+
+Component evals: query rewriting raised retrieval hit@5 from 0.70 to 0.80; prompt v2 raised
+classification from 84% to 96%; the policy engine reproduces the 25-case answer key exactly.
+
+## Data (real where it can be)
+- **Complaints:** real tweets to US telecom support accounts (Customer Support on Twitter, CC BY-NC-SA).
+- **Knowledge:** 47 CFR 64.2401, 76.309, 76.1619 (eCFR API) and FCC consumer guides (public domain).
+- **Policy:** an illustrative internal resolution policy, written for this project, labelled as such.
+- **Accounts/bills:** mocked (no public source exists), each built to match one real complaint.
+
+## Run locally
+```
+uv sync
+copy .env.example .env          # fill GROQ_API_KEY, JINA_API_KEY, DATABASE_URL (Neon)
+uv run python scripts/seed_db.py --reset
+uv run python scripts/build_index.py
+uv run uvicorn app.api.main:app_factory --factory --port 8000     # terminal 1
+uv run streamlit run console/app.py                               # terminal 2
+```
+Tests: `uv run pytest -q` · Evals: `uv run python -m evals.retrieval_eval`,
+`uv run python -m evals.understand_eval`, `uv run python -m evals.e2e_eval`
+
+See `LEARNING.md` for every design decision and lesson, and `HANDOFF.md` for deployment.
