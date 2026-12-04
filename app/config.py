@@ -1,0 +1,42 @@
+"""All settings for TelcoResolve, read from environment variables (or a local .env file).
+
+Every other module imports `get_settings()` instead of reading os.environ directly,
+so there is exactly one place that knows where configuration comes from.
+"""
+
+from functools import lru_cache
+
+from pydantic import Field, SecretStr
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=".env",          # local development: read secrets from .env
+        env_file_encoding="utf-8",
+        extra="ignore",           # unknown variables in .env are ignored, not an error
+    )
+
+    # --- Secrets (required: the app refuses to start without them) ---
+    groq_api_key: SecretStr
+    jina_api_key: SecretStr
+    database_url: SecretStr
+
+    # --- Models (safe defaults, can be changed without touching code) ---
+    llm_model: str = "openai/gpt-oss-120b"
+    llm_fallback_model: str = "llama-3.3-70b-versatile"
+    embedding_model: str = "jina-embeddings-v3"
+    rerank_model: str = "jina-reranker-v2-base-multilingual"
+
+    # --- Business rules ---
+    auto_approve_limit_usd: float = Field(default=10.0, ge=0)
+
+    # --- Retrieval ---
+    retrieve_top_k: int = Field(default=20, ge=1)   # candidates from hybrid search
+    rerank_top_n: int = Field(default=5, ge=1)      # kept after reranking
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Build Settings once and reuse it (reading .env on every call would be wasteful)."""
+    return Settings()

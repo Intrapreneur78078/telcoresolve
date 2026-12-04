@@ -1,0 +1,4 @@
+# Store all text files with LF line endings in git, so Linux (Docker, Render, CI) gets clean files.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
