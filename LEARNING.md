@@ -195,3 +195,32 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   content in a way the print-out does not keep). The FCC publishes the same guide as an
   official PDF, so we switched the source to that PDF. Lesson: prefer the publisher's own
   document file over a print-out of a web page.
+
+## Step 5: Internal resolution policy (`knowledge/internal/resolution_policy.md`)
+
+**What we did**
+- Wrote the company's billing resolution rules as 13 numbered sections (POL-1 ... POL-13):
+  issue types, money formulas, approval limits, escalation triggers, privacy, timing, tone.
+- Clearly labelled as an illustrative internal policy, and linked to the real regulations.
+
+**Why**
+- Enterprise knowledge = public law + private company rules. No company publishes its refund
+  rules, so we wrote a realistic one based on the real FCC rules.
+- Numbered sections (POL-4) make citations exact: the agent can say "credit per POL-4" and code
+  can check that POL-4 really exists.
+- Money rules are simple formulas, so Python can recompute every credit the LLM proposes.
+  This is our main hallucination check for amounts.
+- Approval limits and escalation triggers are explicit, so the human-in-the-loop decision is a
+  rule, not the LLM's mood.
+
+**Why not the alternatives**
+- Letting the LLM decide credits "reasonably": inconsistent between runs, impossible to audit.
+- Hiding the rules only in code: business people cannot read code; the policy document is what
+  a manager approves, and the code implements it. (The $10 limit lives in both: settings and
+  POL-9. The tests will check they agree.)
+
+**Mentor questions**
+- Q: Is this policy real? A: It is illustrative, written by us, and labelled so. Its timing
+  rules come from real regulations (47 CFR 76.309, 76.1619).
+- Q: What if the policy changes? A: Edit the document, re-index, and the version line shows
+  which policy a decision used.
