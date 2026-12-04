@@ -1,0 +1,18 @@
+# Secrets - never commit
+.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Data downloads and local outputs
+data/raw/
+*.log
+
+# Editors / OS
+.vscode/
+.DS_Store
+Thumbs.db

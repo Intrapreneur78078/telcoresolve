@@ -1,0 +1,18 @@
+[project]
+name = "telcoresolve"
+version = "0.1.0"
+description = "Agentic AI that resolves telecom billing complaints with human approval"
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "pydantic-settings>=2.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 100
