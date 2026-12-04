@@ -149,16 +149,18 @@ def _late_fee(f: AccountFacts, today: date) -> tuple[Decimal, list[str]]:
 
 
 def decide(issue_type: str, complaint: str, facts: AccountFacts | None,
-           auto_limit: Decimal = Decimal("10.00"), today: date | None = None) -> Decision:
+           auto_limit: Decimal = Decimal("10.00"), today: date | None = None,
+           llm_says_legal: bool = False) -> Decision:
     today = today or datetime.now().date()
     if issue_type not in ISSUE_TYPES:
         raise ValueError(f"unknown issue type: {issue_type}")
 
     if issue_type == "not_billing":
         return Decision("no_action", Decimal("0"), "none", "POL-8", ["not about the bill"])
-    if needs_escalation(complaint):
+    if needs_escalation(complaint) or llm_says_legal:  # either detector is enough
+        source = "word filter" if needs_escalation(complaint) else "LLM"
         return Decision("escalate", Decimal("0"), "supervisor", "POL-10",
-                        ["customer mentions legal or regulatory action"])
+                        [f"customer mentions legal or regulatory action (detected by {source})"])
     if facts is None:
         return Decision("ask_account", Decimal("0"), "none", "POL-11",
                         ["account could not be identified"])

@@ -64,3 +64,9 @@ def test_policy_doc_and_settings_agree_on_auto_limit():
     from app.config import Settings
     default = Settings.model_fields["auto_approve_limit_usd"].default
     assert f"${default:.2f}" in doc  # "$10.00" must appear in POL-9
+
+
+def test_llm_legal_flag_alone_triggers_escalation():
+    d = decide("late_fee", "I will take this further", None, today=date(2026, 11, 20),
+               llm_says_legal=True)
+    assert d.action == "escalate" and "LLM" in d.reasons[0]

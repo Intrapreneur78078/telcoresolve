@@ -96,3 +96,52 @@ class FeeWaiver(Base):
     account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"))
     waived_on: Mapped[date]
     amount: Mapped[Decimal] = mapped_column(Money)
+
+
+# ---------- What the agent writes (Step 12) ----------
+
+class Resolution(Base):
+    """One agent run for one complaint: its current status and final outcome."""
+    __tablename__ = "resolutions"
+    run_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    complaint_id: Mapped[str] = mapped_column(String(40), index=True)
+    status: Mapped[str] = mapped_column(String(30))  # pending_review | completed | rejected
+    issue_type: Mapped[str] = mapped_column(String(30), default="")
+    action: Mapped[str] = mapped_column(String(20), default="")
+    credit: Mapped[Decimal] = mapped_column(Money, default=Decimal("0"))
+    approval: Mapped[str] = mapped_column(String(20), default="")
+    policy: Mapped[str] = mapped_column(String(20), default="")
+    reply: Mapped[str] = mapped_column(String(2000), default="")
+    reviewer: Mapped[str] = mapped_column(String(80), default="")
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class AppliedCredit(Base):
+    """Credits actually applied. run_id is UNIQUE: the same run can never credit twice."""
+    __tablename__ = "applied_credits"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(40), unique=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey("accounts.id"))
+    amount: Mapped[Decimal] = mapped_column(Money)
+    applied_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+
+class Ticket(Base):
+    __tablename__ = "tickets"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(40), unique=True)
+    account_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    queue: Mapped[str] = mapped_column(String(30))     # billing_team | supervisor
+    summary: Mapped[str] = mapped_column(String(500))
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+
+class AuditEvent(Base):
+    """Append-only log: every step of every run, for reviewers and auditors."""
+    __tablename__ = "audit_events"
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[str] = mapped_column(String(40), index=True)
+    at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+    step: Mapped[str] = mapped_column(String(40))
+    detail: Mapped[str] = mapped_column(String(4000))  # JSON text

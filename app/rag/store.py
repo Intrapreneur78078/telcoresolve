@@ -102,20 +102,32 @@ def rrf(rankings: list[list[str]], k: int = 60,
     return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
 
-def _vector_ids(s: Session, qvec: list[float], k: int) -> list[str]:
-    stmt = (select(KnowledgeChunk.chunk_id)
-            .order_by(KnowledgeChunk.embedding.cosine_distance(qvec)).limit(k))
+def fetch_by_label(engine: Engine, label: str) -> list[Hit]:
+    """Direct lookup: when we already KNOW the section we need (e.g. "POL-4"), don't search."""
+    with Session(engine) as s:
+        rows = s.scalars(select(KnowledgeChunk).where(KnowledgeChunk.label == label)
+                         .order_by(KnowledgeChunk.chunk_id))
+        return [Hit(r.chunk_id, r.doc_title, r.url, r.label, r.text, 1.0) for r in rows]
+
+
+def _vector_ids(s: Session, qvec: list[float], k: int, exclude_doc: str | None) -> list[str]:
+    stmt = select(KnowledgeChunk.chunk_id)
+    if exclude_doc:
+        stmt = stmt.where(KnowledgeChunk.doc_id != exclude_doc)
+    stmt = stmt.order_by(KnowledgeChunk.embedding.cosine_distance(qvec)).limit(k)
     return list(s.scalars(stmt))
 
 
-def _keyword_ids(s: Session, query: str, k: int) -> list[str]:
+def _keyword_ids(s: Session, query: str, k: int, exclude_doc: str | None) -> list[str]:
     # plainto_tsquery joins words with AND (all must appear): too strict for messy complaints.
     # Swap AND (&) for OR (|) so any matching word counts; ts_rank_cd still prefers chunks
     # containing more of the words, close together.
     tsq = func.to_tsquery("english", func.replace(
         cast(func.plainto_tsquery("english", query), Text), "&", "|"))
-    stmt = (select(KnowledgeChunk.chunk_id).where(KnowledgeChunk.tsv.op("@@")(tsq))
-            .order_by(func.ts_rank_cd(KnowledgeChunk.tsv, tsq).desc()).limit(k))
+    stmt = select(KnowledgeChunk.chunk_id).where(KnowledgeChunk.tsv.op("@@")(tsq))
+    if exclude_doc:
+        stmt = stmt.where(KnowledgeChunk.doc_id != exclude_doc)
+    stmt = stmt.order_by(func.ts_rank_cd(KnowledgeChunk.tsv, tsq).desc()).limit(k)
     return list(s.scalars(stmt))
 
 
@@ -126,8 +138,10 @@ class Retriever:
         self.top_k, self.top_n = st.retrieve_top_k, st.rerank_top_n
         self.keyword_weight = st.keyword_weight
 
-    def search(self, query: str, mode: str = "hybrid+rerank") -> SearchResult:
-        """mode: 'vector', 'keyword', 'hybrid' or 'hybrid+rerank' (the others exist for evaluation)."""
+    def search(self, query: str, mode: str = "hybrid+rerank",
+               exclude_doc: str | None = None) -> SearchResult:
+        """mode: 'vector', 'keyword', 'hybrid' or 'hybrid+rerank' (the others exist for evaluation).
+        exclude_doc: leave one document out (metadata filter), e.g. the policy we fetch directly."""
         notes: list[str] = []
         degraded = False
         with Session(self.engine) as s:
@@ -135,12 +149,12 @@ class Retriever:
             if mode != "keyword":
                 try:
                     qvec = self.jina.embed([query], task="retrieval.query")[0]
-                    vec_ids = _vector_ids(s, qvec, self.top_k)
+                    vec_ids = _vector_ids(s, qvec, self.top_k, exclude_doc)
                 except JinaError as exc:  # embeddings down: keyword search still answers
                     log.warning("embedding failed, keyword search only: %s", exc)
                     notes.append(f"vector search unavailable: {exc}")
                     degraded, mode = True, "keyword"
-            kw_ids = _keyword_ids(s, query, self.top_k) if mode != "vector" else []
+            kw_ids = _keyword_ids(s, query, self.top_k, exclude_doc) if mode != "vector" else []
             if mode == "vector":
                 ranked = [(cid, 1.0 / (60 + i)) for i, cid in enumerate(vec_ids, 1)]
             elif mode == "keyword":

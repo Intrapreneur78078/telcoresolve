@@ -610,3 +610,82 @@ Decisions:
   we test on can overfit; ideally a fresh held-out set confirms it.
 - gpt-oss models "think" before answering; reasoning_effort "low" cuts tokens and time for
   a classification task this simple (v1 run: 61,324 tokens, 301 s, mostly rate-limit waits).
+
+## Step 11: Draft + hallucination checks (`app/agent/draft.py`, `verify.py`, `pipeline.py`)
+
+**What we did**
+- The LLM writes the customer reply, an internal note, its citations and the credit it
+  promises. It receives the DECISION already made by the policy engine and must not change it.
+- `check_draft()` runs 7 code checks; a draft passes only with zero problems:
+  1. citations exist in the provided knowledge, and include the decided policy section;
+  2. promised credit == policy engine's credit (to the cent);
+  3. every $ amount in the reply appears in the decision or the account evidence;
+  4. no credit/refund promise unless the action is "credit";
+  5. credit replies state the timing ("next billing cycle", POL-12 / 47 CFR 76.309);
+  6. "ask_account" replies point to a private channel (POL-11);
+  7. no personal data, masked tags or internal IDs in the public reply.
+- If checks fail: ONE redraft with the exact problems as feedback. Still failing: a human.
+- Knowledge = the decided policy section fetched directly by label + POL-12 for credits +
+  hybrid-search results for the LLM's rewritten query.
+- Legal escalation now takes BOTH detectors: word filter OR the LLM's flag.
+
+**Why**
+- Hallucination checks you can explain: each rule is one line of code with a test. An "LLM
+  judge" grading another LLM is harder to trust and costs tokens; we may add one later for
+  tone, never for money.
+- The LLM writes words, code owns numbers: amounts come from the policy engine and evidence.
+- Feedback redraft: models fix specific, listed problems well; a blind retry often repeats them.
+- Bounded retries (max 2 drafts): no infinite loops, predictable cost.
+
+**Mentor questions**
+- Q: How do you detect hallucinated amounts? A: Every $ figure in the reply must exist in the
+  decision or the billing records; otherwise the draft fails.
+- Q: What if the LLM keeps failing? A: After the redraft, the case goes to a human with the
+  list of failed checks. It is never sent automatically.
+
+## Step 12: The agent graph + human approval (`app/agent/graph.py`, `actions.py`, `runtime.py`)
+
+**What we did**
+- All steps connected as a LangGraph state machine:
+  understand -> gather_evidence -> decide -> retrieve -> draft -> verify -> (redraft once)
+  -> route -> [human_review: PAUSE] -> execute -> finalize.
+- route: auto-approved / no-money cases go straight to execute; credits above $10,
+  escalations, and drafts that failed checks twice go to human_review.
+- human_review uses LangGraph `interrupt()`: the graph stops and its state is saved in Neon
+  (PostgresSaver checkpointer). `resume_run()` continues it with approve/reject.
+- If a reviewer EDITS the reply, the same 7 checks run on the edit; a failing edit is sent back.
+- execute is the only step that changes data: applies the credit or creates a ticket, and is
+  idempotent (unique run_id on credits and tickets: approve twice = credited once).
+- Every step writes an audit event; a `resolutions` row tracks each run's status.
+- If the LLM fails completely (provider down, token budget used), the run is marked "failed"
+  and left for a human. The agent never guesses.
+- 8 graph tests with a fake LLM and fake search cover every route.
+
+**Why**
+- A graph makes the flow explicit and inspectable: every path (auto, approve, reject, redraft,
+  failed checks, edited reply) is a visible edge, and each is tested.
+- Checkpointing: a reviewer may answer hours later, after the server restarted (Render restarts
+  free services often). The paused run is in the database, not in memory.
+- Idempotency: networks retry and people double-click. Money must move exactly once.
+- Separate read steps (tools) from the write step (execute): the AI can read freely; only the
+  approved, verified decision can change anything.
+- Dependency injection (`Deps`): tests swap in fakes, so the whole graph is tested in a second
+  without spending tokens.
+
+**Why not the alternatives**
+- A free-roaming ReAct agent that decides its own next step: more "agentic" but unpredictable
+  and hard to audit for money decisions. Our LLM decides what it understands and writes; the
+  workflow decides what happens. This is how production agents handling money are built.
+- Keeping paused runs in memory: lost on every restart.
+
+**Mentor questions**
+- Q: Where is the human in the loop? A: Credits over $10, every escalation, and any draft that
+  fails the checks twice stop at human_review. Nothing changes until a person approves.
+- Q: What if the reviewer approves twice? A: The credit table's unique run_id makes the second
+  attempt a no-op.
+- Bug found by accident in the live run: running the same complaint twice created TWO paused
+  runs, each able to credit $15. Our idempotency was per RUN (approve twice = once), but not
+  per COMPLAINT. Fix: `start_run` first checks for an active or completed run for the same
+  complaint and returns it instead (status "duplicate"). A rejected or failed run may be
+  retried. Lesson: choose the idempotency key from the business ("one complaint = one
+  resolution"), not from the technology ("one run").
