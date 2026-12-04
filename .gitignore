@@ -16,3 +16,6 @@ data/raw/
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Large generated data (re-create with scripts/); only data/complaints_sample.jsonl is committed
+data/processed/

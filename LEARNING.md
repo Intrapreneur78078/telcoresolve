@@ -77,3 +77,66 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   moment of the API call.
 - Q: How would this work on AWS?
   A: The same variables come from ECS task definitions or Secrets Manager. No code change.
+
+## Step 3: Real complaint data (`scripts/fetch_complaints.py`)
+
+**What we did**
+- Download ~800K real customer-support Twitter conversations (one 217 MB Parquet file).
+- Keep only US telecom support accounts (sprintcare, TMobileHelp, VerizonSupport, ...).
+- Keep only the customer's opening message, and only if it is about billing
+  (words like bill, charge, refund, fee, or a dollar amount).
+- Save the result as JSON Lines (one complaint per line) in `data/processed/`.
+- We also keep the company's real first reply. Later it helps us judge our agent's answers.
+
+**Why**
+- Mentors want real data: these are real customers writing the way real customers write
+  (typos, slang, emojis, anger). Synthetic text is too clean and hides real problems.
+- Filtering early: the agent only handles billing; feeding it every topic would waste tokens
+  and make evaluation unclear.
+- The download is skipped if the file exists, and saved via a temporary `.part` file, so a
+  network failure never leaves a broken half-file that looks complete.
+
+**Why not the alternatives**
+- Loading the whole dataset into the app at runtime: slow start, 217 MB of RAM on a 512 MB
+  server. We prepare data once, offline, and ship only the small result.
+- Committing the 217 MB raw file to git: GitHub rejects files over 100 MB and it bloats the
+  repo forever. `data/raw/` is in `.gitignore`; anyone can re-download with the script.
+- Keyword filter vs. an LLM classifier for filtering: keywords are free, instant and
+  predictable for a first cut. The LLM classifies the issue type later, inside the agent.
+- Parquet vs CSV: Parquet is compressed and lets us read only the 3 columns we need.
+
+**Known limitation (say it before the mentor does)**
+- Keyword filtering is not perfect: some kept messages mention "credit" or "$" but are not
+  billing complaints. The agent's first step classifies and can mark them "not billing".
+- Data is from ~2017 (Twitter era). The wording of complaints has not changed much; we use
+  current FCC rules for the answers.
+
+**Mentor questions**
+- Q: Is this data real? A: Yes, public tweets to official support accounts; user handles were
+  already anonymised in the dataset, and we mask any remaining personal info before the LLM.
+- Q: How do you reproduce the dataset? A: One script; same input file gives the same output.
+
+### Step 3b: Cleaning (`scripts/clean_complaints.py`)
+
+**What we saw in the real data (10,889 rows)**
+- 1,675 messages contain links, 4,469 contain anonymised handles like `@115714`.
+- HTML codes like `&amp;` instead of `&`.
+- Exact duplicates (same text posted twice).
+- Messages that are not complaints at all: news links, competitor ads, jokes.
+
+**What we did**
+- Unescape HTML, remove links, replace `@115714` with `@user`, squash spaces.
+- Drop rows shorter than 30 characters after cleaning, and drop duplicates.
+- Pick a fixed random sample of 500 (seed 42) and commit only that file.
+
+**Why**
+- Cleaner input = fewer tokens (cheaper, faster) and less confusion for the LLM.
+- Fixed seed: you, your teammate and CI all work on the identical 500 rows.
+- We do NOT remove non-complaints here. Real traffic contains them too, so the agent must
+  learn to say "not a billing complaint" and stop. That is a real production behaviour.
+
+**Why not the alternatives**
+- Cleaning inside the fetch script: separate steps can be re-run independently (no
+  re-download to change a cleaning rule).
+- Committing all 10K rows: not needed for the app; 500 is enough for development and evals,
+  and the full set can be rebuilt with two commands.
