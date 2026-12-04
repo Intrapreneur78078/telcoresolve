@@ -821,3 +821,14 @@ Decisions:
 - ~2,750 Groq tokens and ~16 s per complaint on the free tier.
 - The one miss: the Netflix price rant was read as a price question; with no account linked
   the agent asked for account details (no money involved). Known ambiguous case.
+
+### Deploy lessons (Render)
+- Console crashed with "command not found" (exit 127): Render passed the quoted docker
+  command as ONE program name. Fix: start.sh chooses API or console from APP_ROLE.
+- Console said "can't reach API" and tried http://localhost:8000: the env variable had a
+  different name (API_URI vs API_URL). Env var names must match exactly. Showing the URL
+  we actually tried in the error message found it in one look.
+- JSONDecodeError on a 2xx/3xx reply: the API answered with no JSON body. Typical cause: an
+  http:// URL that Render redirects to https://; httpx does not follow redirects unless told
+  to. Fix: follow_redirects=True, and a clear error showing status, content type and the start
+  of the body when a reply is not JSON. Lesson: make errors show what was actually received.

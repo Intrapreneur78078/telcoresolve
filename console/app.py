@@ -37,7 +37,8 @@ st.set_page_config(page_title="TelcoResolve", page_icon="📞", layout="centered
 @st.cache_resource
 def http_client() -> httpx.Client:
     """One client reused across reruns: keeps connections open instead of reconnecting."""
-    return httpx.Client(base_url=API_URL, headers=HEADERS, timeout=180)
+    # follow_redirects: e.g. http:// -> https:// on Render returns a redirect with an EMPTY body
+    return httpx.Client(base_url=API_URL, headers=HEADERS, timeout=180, follow_redirects=True)
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -53,10 +54,18 @@ def api(method: str, path: str, **kw):
         st.error("Can't reach the TelcoResolve service. Is the API running?")
         st.caption(f"Tried: {API_URL}{path} · {type(exc).__name__}: {exc}")  # for debugging
         st.stop()
-    if r.status_code >= 400:
-        st.error(f"Something went wrong ({r.status_code}). {r.json().get('detail', '')}")
+    try:
+        body = r.json()
+    except ValueError:  # not JSON: wrong URL (e.g. a web page), proxy error page, empty reply
+        st.error("The service answered, but not with data. Check that API_URL points to the API.")
+        st.caption(f"{r.request.method} {r.request.url} -> HTTP {r.status_code}, "
+                   f"content-type {r.headers.get('content-type')}: {r.text[:150]!r}")
         st.stop()
-    return r.json()
+    if r.status_code >= 400:
+        detail = body.get("detail", "") if isinstance(body, dict) else ""
+        st.error(f"Something went wrong ({r.status_code}). {detail}")
+        st.stop()
+    return body
 
 
 def outcome_text(decision: dict) -> str:
