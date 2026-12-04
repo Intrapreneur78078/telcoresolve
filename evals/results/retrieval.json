@@ -1,0 +1,341 @@
+{
+  "keyword": {
+    "hit@1": 0.056,
+    "hit@5": 0.333,
+    "mrr": 0.135,
+    "misses": [
+      {
+        "id": "real-b2684a45",
+        "got": [
+          "Understanding Typical Charges on Phone Bills",
+          "What should I do if I think I've been crammed?",
+          "Other charges"
+        ],
+        "wanted": [
+          "POL-2"
+        ]
+      },
+      {
+        "id": "real-7c4e3031",
+        "got": [
+          "Understanding Typical Charges on Phone Bills",
+          "What should I do if I think I've been crammed?",
+          "Other charges"
+        ],
+        "wanted": [
+          "POL-3",
+          "47 CFR 64.2401(g)"
+        ]
+      },
+      {
+        "id": "real-3a932db2",
+        "got": [
+          "47 CFR 64.2401(a)(3)",
+          "How can I protect myself against cramming?",
+          "47 CFR 64.2401(d)"
+        ],
+        "wanted": [
+          "POL-3",
+          "Consumer Protections for Cable Bills"
+        ]
+      },
+      {
+        "id": "real-a4e6c8ab",
+        "got": [
+          "47 CFR 64.2401(a)(3)",
+          "47 CFR 64.2401(d)",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "POL-4"
+        ]
+      },
+      {
+        "id": "real-bf64bcac",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "Other charges",
+          "Understanding Typical Charges on Phone Bills"
+        ],
+        "wanted": [
+          "POL-4"
+        ]
+      },
+      {
+        "id": "real-051f6f89",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "Understanding Typical Charges on Phone Bills",
+          "47 CFR 64.2401(a)(3)"
+        ],
+        "wanted": [
+          "POL-5"
+        ]
+      },
+      {
+        "id": "real-52fae2c0",
+        "got": [
+          "47 CFR 64.2401(a)(3)",
+          "Other charges",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "POL-6"
+        ]
+      },
+      {
+        "id": "real-7af5ef8b",
+        "got": [
+          "Other charges",
+          "What should I do if I think I've been crammed?",
+          "Understanding Typical Charges on Phone Bills"
+        ],
+        "wanted": [
+          "POL-7"
+        ]
+      },
+      {
+        "id": "real-333bb0b9",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "Other charges",
+          "Consumer Protections for Cable Bills"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      },
+      {
+        "id": "q2",
+        "got": [
+          "Consumer Protections for Cable Bills",
+          "47 CFR 64.2401(a)(3)",
+          "FCC action"
+        ],
+        "wanted": [
+          "47 CFR 76.1619(b)",
+          "POL-12"
+        ]
+      },
+      {
+        "id": "q4",
+        "got": [
+          "Understanding Typical Charges on Phone Bills",
+          "47 CFR 64.2401(a)(3)",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "47 CFR 64.2401(f)",
+          "47 CFR 64.2401(f)(2)"
+        ]
+      },
+      {
+        "id": "q7",
+        "got": [
+          "47 CFR 64.2401(a)(3)",
+          "What should I do if I think I've been crammed?",
+          "FCC action"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      }
+    ],
+    "avg_seconds": 0.78,
+    "jina_tokens": 0
+  },
+  "vector": {
+    "hit@1": 0.667,
+    "hit@5": 0.778,
+    "mrr": 0.708,
+    "misses": [
+      {
+        "id": "real-bf64bcac",
+        "got": [
+          "What you can do",
+          "What you can do",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "POL-4"
+        ]
+      },
+      {
+        "id": "real-7af5ef8b",
+        "got": [
+          "Consumer Protections for Cable Bills",
+          "Understanding Typical Charges on Phone Bills",
+          "FAQs on Phone Bill Cramming"
+        ],
+        "wanted": [
+          "POL-7"
+        ]
+      },
+      {
+        "id": "real-333bb0b9",
+        "got": [
+          "What you can do",
+          "What should I do if I think I've been crammed?",
+          "Consumer Protections for Cable Bills"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      },
+      {
+        "id": "q7",
+        "got": [
+          "What you can do",
+          "Consumer Protections for Cable Bills",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      }
+    ],
+    "avg_seconds": 1.2,
+    "jina_tokens": 1256
+  },
+  "hybrid": {
+    "hit@1": 0.389,
+    "hit@5": 0.611,
+    "mrr": 0.46,
+    "misses": [
+      {
+        "id": "real-b2684a45",
+        "got": [
+          "Look for:",
+          "Consumer Protections for Cable Bills",
+          "Other charges"
+        ],
+        "wanted": [
+          "POL-2"
+        ]
+      },
+      {
+        "id": "real-7c4e3031",
+        "got": [
+          "Understanding Typical Charges on Phone Bills",
+          "Other charges",
+          "Other charges"
+        ],
+        "wanted": [
+          "POL-3",
+          "47 CFR 64.2401(g)"
+        ]
+      },
+      {
+        "id": "real-bf64bcac",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "Consumer Protections for Cable Bills",
+          "Understanding Typical Charges on Phone Bills"
+        ],
+        "wanted": [
+          "POL-4"
+        ]
+      },
+      {
+        "id": "real-7af5ef8b",
+        "got": [
+          "Consumer Protections for Cable Bills",
+          "FAQs on Phone Bill Cramming",
+          "Other charges"
+        ],
+        "wanted": [
+          "POL-7"
+        ]
+      },
+      {
+        "id": "real-333bb0b9",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "Consumer Protections for Cable Bills",
+          "How can I protect myself against cramming?"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      },
+      {
+        "id": "q4",
+        "got": [
+          "In addition, wireline telephone companies must:",
+          "What should I do if I think I've been crammed?",
+          "POL-3"
+        ],
+        "wanted": [
+          "47 CFR 64.2401(f)",
+          "47 CFR 64.2401(f)(2)"
+        ]
+      },
+      {
+        "id": "q7",
+        "got": [
+          "What should I do if I think I've been crammed?",
+          "FCC action",
+          "What you can do"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      }
+    ],
+    "avg_seconds": 1.21,
+    "jina_tokens": 1256
+  },
+  "hybrid+rerank": {
+    "hit@1": 0.722,
+    "hit@5": 0.778,
+    "mrr": 0.736,
+    "misses": [
+      {
+        "id": "real-bf64bcac",
+        "got": [
+          "Consumer Protections for Cable Bills",
+          "What you can do",
+          "What should I do if I think I've been crammed?"
+        ],
+        "wanted": [
+          "POL-4"
+        ]
+      },
+      {
+        "id": "real-7af5ef8b",
+        "got": [
+          "Tips for Avoiding Mobile Phone Bill Shock",
+          "Consider a pre-paid plan",
+          "Understanding Typical Charges on Phone Bills"
+        ],
+        "wanted": [
+          "POL-7"
+        ]
+      },
+      {
+        "id": "real-333bb0b9",
+        "got": [
+          "What you can do",
+          "Consumer Protections for Cable Bills",
+          "FCC action"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      },
+      {
+        "id": "q7",
+        "got": [
+          "Consumer Protections for Cable Bills",
+          "FCC action",
+          "What you can do"
+        ],
+        "wanted": [
+          "POL-10"
+        ]
+      }
+    ],
+    "avg_seconds": 1.76,
+    "jina_tokens": 39013
+  }
+}

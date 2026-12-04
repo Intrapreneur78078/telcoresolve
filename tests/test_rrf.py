@@ -17,3 +17,9 @@ def test_empty_lists():
 def test_scores_use_k():
     (_, score), = rrf([["only"]], k=60)
     assert score == 1 / 61
+
+
+def test_weights_let_the_stronger_list_win():
+    # same ranks, but the vector list (weight 1.0) beats keyword list (weight 0.3)
+    fused = [i for i, _ in rrf([["vec_top"], ["kw_top"]], weights=[1.0, 0.3])]
+    assert fused == ["vec_top", "kw_top"]

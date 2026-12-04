@@ -86,16 +86,19 @@ class SearchResult:
     notes: list[str] = field(default_factory=list)
 
 
-def rrf(rankings: list[list[str]], k: int = 60) -> list[tuple[str, float]]:
-    """Reciprocal Rank Fusion: score = sum of 1 / (k + rank) over every list an item is in.
+def rrf(rankings: list[list[str]], k: int = 60,
+        weights: list[float] | None = None) -> list[tuple[str, float]]:
+    """Reciprocal Rank Fusion: score = sum of weight / (k + rank) over every list an item is in.
 
     Items ranked high in BOTH lists win. k=60 is the standard value from the original paper;
-    it stops the #1 item of one list from dominating everything.
+    it stops the #1 item of one list from dominating everything. `weights` lets a more
+    reliable list count more (we measured keyword search to be weak on messy complaints).
     """
+    weights = weights or [1.0] * len(rankings)
     scores: dict[str, float] = {}
-    for ranking in rankings:
+    for ranking, w in zip(rankings, weights):
         for rank, item in enumerate(ranking, start=1):
-            scores[item] = scores.get(item, 0.0) + 1.0 / (k + rank)
+            scores[item] = scores.get(item, 0.0) + w / (k + rank)
     return sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
 
 
@@ -121,6 +124,7 @@ class Retriever:
         self.engine, self.jina = engine, jina
         st = get_settings()
         self.top_k, self.top_n = st.retrieve_top_k, st.rerank_top_n
+        self.keyword_weight = st.keyword_weight
 
     def search(self, query: str, mode: str = "hybrid+rerank") -> SearchResult:
         """mode: 'vector', 'keyword', 'hybrid' or 'hybrid+rerank' (the others exist for evaluation)."""
@@ -142,7 +146,7 @@ class Retriever:
             elif mode == "keyword":
                 ranked = [(cid, 1.0 / (60 + i)) for i, cid in enumerate(kw_ids, 1)]
             else:
-                ranked = rrf([vec_ids, kw_ids])[: self.top_k]
+                ranked = rrf([vec_ids, kw_ids], weights=[1.0, self.keyword_weight])[: self.top_k]
             rows = {r.chunk_id: r for r in s.scalars(
                 select(KnowledgeChunk).where(KnowledgeChunk.chunk_id.in_([c for c, _ in ranked])))}
 

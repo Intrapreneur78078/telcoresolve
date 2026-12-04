@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     auto_approve_limit_usd: float = Field(default=10.0, ge=0)
 
     # --- Retrieval ---
-    retrieve_top_k: int = Field(default=20, ge=1)   # candidates from hybrid search
+    retrieve_top_k: int = Field(default=10, ge=1)   # candidates sent to the reranker
+    keyword_weight: float = Field(default=0.3, ge=0)  # keyword list's weight in RRF (vector = 1.0)
     rerank_top_n: int = Field(default=5, ge=1)      # kept after reranking
 
 

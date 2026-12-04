@@ -512,3 +512,21 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
 - hit@1: was the very first result right?
 - hit@5: was a right answer anywhere in what the LLM will read?
 - MRR: how high up was the first right answer on average (1 = always first, 0.5 = second).
+
+### Step 9d results: what measuring taught us
+Run 1 (equal-weight RRF, 20 candidates to the reranker), 18 queries:
+  keyword 0.28 hit@5 | vector 0.78 | hybrid 0.50 | hybrid+rerank 0.78 (hit@1 0.72), 80,560 tokens
+Run 2 (keyword weight 0.3, 10 candidates to the reranker):
+  keyword 0.33 | vector 0.78 | hybrid 0.61 | hybrid+rerank 0.78 (hit@1 0.72), 39,013 tokens
+Findings:
+- On raw, messy tweets keyword search is mostly noise: words like "bill" and "charge" are in
+  every chunk. Equal-weight fusion let that noise outvote the good vector list.
+- Down-weighting keywords helped hybrid (0.50 -> 0.61) but it still trails vector alone.
+- Reranking 10 candidates instead of 20 kept the same quality at HALF the token cost.
+- Remaining misses: POL-10 (legal threats: handled by the escalation word filter, not by
+  search), and complaints mixing several topics (an ad + a collections complaint).
+Decisions:
+- Do not tune weights further on 18 queries (that would be fitting the test).
+- Next fixes are structural: (1) the LLM rewrites the complaint into a clean search query,
+  (2) the policy section is fetched directly by issue type; search only finds supporting
+  regulations and FCC guidance. Then re-measure with the queries the agent really sends.

@@ -52,6 +52,15 @@ def main() -> None:
     for mode, r in report.items():
         print(f"{mode:<15}{r['hit@1']:>8.2f}{r['hit@5']:>8.2f}{r['mrr']:>8.2f}"
               f"{r['avg_seconds']:>11.2f}{r['jina_tokens']:>9,}")
+    kinds = sorted({it["kind"] for it in items})
+    print("\nhit@5 by query kind:")
+    for mode, r in report.items():
+        parts = []
+        for kind in kinds:
+            ids = [it["id"] for it in items if it["kind"] == kind]
+            missed = sum(1 for m in r["misses"] if m["id"] in ids)
+            parts.append(f"{kind}: {(len(ids) - missed) / len(ids):.2f}")
+        print(f"  {mode:<15}" + "   ".join(parts))
     for mode, r in report.items():
         for m in r["misses"]:
             print(f"  [{mode}] MISS {m['id']}: wanted {m['wanted']}, got {m['got']}")
