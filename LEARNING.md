@@ -416,3 +416,35 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   "76.309(i)" instead of "76.309(c)(3)". Fix: a letter only counts as a new top-level marker
   if it is the next letter in sequence. A test now covers it. Lesson: always inspect chunks
   by eye before indexing; wrong labels mean wrong citations.
+- A test failed, but the CODE was right and the TEST was wrong: it banned the phone number
+  1-888-CALL-FCC everywhere, yet the "Filing a complaint" sections legitimately say
+  "By phone: 1-888-CALL-FCC". The test now checks the real intent: the repeated page header
+  and footer lines are gone. Lesson: when a test fails, first ask which one is wrong.
+
+## Step 9b: Jina client (`app/rag/jina.py`)
+
+**What we did**
+- A small client for two Jina APIs: `embed()` (text -> vector of 1,024 numbers) and
+  `rerank()` (score how well each document answers a question).
+- `scripts/check_jina.py` makes one live call to prove the key and models work.
+- 5 tests use a fake HTTP server, so we test failures we cannot trigger on demand.
+
+**Why each behaviour**
+- Timeouts: an API that hangs must not hang the agent.
+- Retry with growing waits (2s, 4s, 8s) on 429 and 5xx: these errors are usually temporary.
+- No retry on 401 (bad key) or 402 (free tokens used up): retrying cannot fix them, it only
+  wastes time; fail at once with a clear message.
+- Batching 32 texts per request: fewer requests, so we stay under the per-minute limit.
+- Different `task` for documents and questions: Jina's model is trained to embed a question
+  and the passage that answers it close together.
+- Counting tokens: our free allowance is limited; we can see what each step costs.
+
+**Why not the alternatives**
+- Jina's or LangChain's SDK: hides the details you need to explain; our client is ~80 lines.
+- Running the embedding model on our server: Render's free plan has 512 MB RAM, too small.
+
+**Mentor questions**
+- Q: How do you test retry logic? A: A fake transport returns 429, 503, then 200; the test
+  checks we made exactly 3 calls. No network needed.
+- Q: What if Jina is down during a customer request? A: Search falls back (next step): skip
+  reranking and use the hybrid search order, and log it. The agent degrades, it doesn't die.

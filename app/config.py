@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     llm_model: str = "openai/gpt-oss-120b"
     llm_fallback_model: str = "llama-3.3-70b-versatile"
     embedding_model: str = "jina-embeddings-v3"
+    embedding_dim: int = 1024
     rerank_model: str = "jina-reranker-v2-base-multilingual"
 
     # --- Business rules ---
