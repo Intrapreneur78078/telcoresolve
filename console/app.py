@@ -12,7 +12,7 @@ import os
 import httpx
 import streamlit as st
 
-API_URL = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
+API_URL = os.environ.get("API_URL", "http://localhost:8000").strip().rstrip("/")
 HEADERS = {"X-API-Key": os.environ.get("API_KEY", "")}
 
 ACTION_WORDS = {
@@ -49,8 +49,9 @@ def load_samples() -> list[dict]:
 def api(method: str, path: str, **kw):
     try:
         r = http_client().request(method, path, **kw)
-    except httpx.HTTPError:
+    except httpx.HTTPError as exc:
         st.error("Can't reach the TelcoResolve service. Is the API running?")
+        st.caption(f"Tried: {API_URL}{path} · {type(exc).__name__}: {exc}")  # for debugging
         st.stop()
     if r.status_code >= 400:
         st.error(f"Something went wrong ({r.status_code}). {r.json().get('detail', '')}")

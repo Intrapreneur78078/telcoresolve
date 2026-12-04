@@ -26,7 +26,9 @@ the API starts.
 1. Render dashboard -> New -> Blueprint -> pick this GitHub repo (`render.yaml` is read).
 2. Fill the `sync: false` values: GROQ_API_KEY, JINA_API_KEY, DATABASE_URL for the API;
    API_URL for the console = the API's URL (e.g. `https://telcoresolve-api.onrender.com`).
-3. Deploy. Check `https://<api>/health` -> `{"status":"ok","db":true}` and `/docs`.
+3. After the API is live, set the console's API_URL (it cannot be known before the API exists;
+   a Blueprint may skip an empty value). Check the console also has API_KEY (same value as the API).
+4. Deploy. Check `https://<api>/health` -> `{"status":"ok","db":true}` and `/docs`.
 Free services sleep after 15 minutes idle; the first request takes about a minute.
 Open both URLs a few minutes before a demo.
 
