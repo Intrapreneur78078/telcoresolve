@@ -382,3 +382,37 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   found for this complaint; there is no general query tool.
 - Q: Why are actions separate from tools? A: Reads are safe to automate; writes change money
   and must pass the policy check and human approval first.
+
+## Step 9a: Chunking (`app/rag/chunking.py`)
+
+**What we did**
+- Split the 6 documents into small chunks (max ~1,000 characters) for search.
+- A different splitter per document type, because their structure differs:
+  - policy: one chunk per POL section;
+  - regulations: track paragraph markers so a chunk knows it is "47 CFR 76.309(c)(3)";
+  - FCC PDFs: remove the header/footer repeated on every page, rejoin lines broken by the
+    PDF, and label each part with its nearest heading.
+- Each chunk's text starts with "document title | label" (contextual chunking).
+
+**Why**
+- Search returns chunks, not whole documents. Small chunks = precise answers and fewer tokens.
+- Labels make citations exact and checkable ("POL-4", "47 CFR 76.309(c)(3)").
+- Contextual header: a chunk saying "Credits ... next billing cycle" means more when it also
+  says "47 CFR 76.309 cable customer service obligations". Better search, better answers.
+- Removing repeated page headers: otherwise every chunk shares the same words and search
+  scores become noisy.
+
+**Why not the alternatives**
+- Fixed-size chunks (every 500 characters): cuts rules in half and loses which section a
+  sentence belongs to.
+- Whole documents: too long, the 19,000-character guide would flood the LLM's context.
+- An LLM to chunk: slow, costs tokens, and not repeatable.
+
+**Mentor questions**
+- Q: How did you choose chunk size? A: Big enough to keep one rule whole, small enough that a
+  retrieved chunk is mostly relevant. We will measure retrieval quality and adjust if needed.
+- Bug found by looking at the output: "(i)" and "(v)" in regulations are usually roman
+  numerals, but the first version read them as letters, so the credit rule was labelled
+  "76.309(i)" instead of "76.309(c)(3)". Fix: a letter only counts as a new top-level marker
+  if it is the next letter in sequence. A test now covers it. Lesson: always inspect chunks
+  by eye before indexing; wrong labels mean wrong citations.
