@@ -224,3 +224,96 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   rules come from real regulations (47 CFR 76.309, 76.1619).
 - Q: What if the policy changes? A: Edit the document, re-index, and the version line shows
   which policy a decision used.
+
+## Step 6a: Billing database tables (`app/models.py`, `app/db.py`)
+
+**What we did**
+- 8 tables that mirror a real billing system: customers, accounts, bills, bill lines,
+  payments, outages, past fee waivers, and complaint-to-account links.
+- `app/db.py`: one database engine for the app, plus `session_scope()` that commits on
+  success and rolls back on any error.
+- 4 tests run on an in-memory SQLite database (no internet, no Neon needed).
+
+**Why each design choice**
+- Mocked data, real structure: the tools will query these tables exactly as they would query a
+  real billing system, so swapping in a real one later changes only the connection.
+- `Numeric(10, 2)` + Python `Decimal` for money: floats cannot store 0.10 exactly
+  (0.1 * 3 = 0.30000000000000004). Money must be exact. A test proves it.
+- `BillLine.authorized`: records whether the customer ordered a charge. POL-3 (unauthorized
+  charges) is decided from data, not from the LLM's guess.
+- `FeeWaiver` table: POL-5 (one late-fee waiver per 12 months) needs history.
+- `ComplaintLink`: in real life a social-media team links a Twitter handle to an account.
+  Complaints with no link test the "account not found" path.
+- `pool_pre_ping` + `pool_recycle`: Neon's free tier sleeps after 5 idle minutes; without this
+  the first request after a pause fails with "connection closed".
+- `session_scope` rollback: a failure halfway through never leaves half-written data.
+
+**Why not the alternatives**
+- Raw SQL strings everywhere: easy to make typos and injection mistakes; SQLAlchemy models
+  give one place that defines each table, with types.
+- SQLite in production: Render deletes local files on restart (data loss). SQLite is fine for
+  tests only.
+- Async database code: faster under heavy load, but harder to learn and debug. Our load is
+  tiny, so sync is the simpler correct choice.
+- Alembic migrations right now: they matter when a live database must change without losing
+  data. We will add them before deploying; today `create_all` is enough.
+
+**Mentor questions**
+- Q: Why not float for money? A: Rounding errors; Decimal is exact. Banks and billing systems
+  never use float.
+- Q: How do your tests work without the cloud database? A: Same models on in-memory SQLite.
+
+## Step 6b: Mock accounts matched to real complaints (`data/scenarios.json`, `app/seed.py`)
+
+**What we did**
+- Picked 25 real complaints from our sample that cover every policy path: duplicate charge,
+  unauthorized charge, outage credit (above and below 24 hours), late fee (first time and
+  repeat), price questions, other billing, not billing, account not found, and legal threats.
+- For each one, `scenarios.json` describes the account a billing system would show (plan,
+  price, extra bill lines, outages, late payments, past waivers) AND the expected outcome
+  (issue type, action, credit, approval level, policy section).
+- `app/seed.py` turns the scenarios into database rows; `scripts/seed_db.py` loads them into Neon.
+- Tests check: bill totals equal the sum of their lines, the scenario facts really are in the
+  data, and seeding twice gives identical results.
+
+**Why**
+- The complaints are real; only the account records are mocked, and each mock is built to fit
+  its complaint (the Cox customer who says "out for 28 hours" has a 28-hour outage record).
+- The expected outcomes are written by hand, BEFORE the agent exists, from the policy alone.
+  This becomes our evaluation gold set: we cannot accidentally tune the answers to the agent.
+- Edge cases on purpose: a 6-hour outage (no credit), a repeat late fee (no waiver),
+  a duplicate-charge complaint that threatens court (escalate, not credit).
+- Fixed reference date (2026-11-20): every run produces identical data, so tests and
+  evaluations are repeatable.
+
+**Why not the alternatives**
+- Random fake data (e.g. Faker for 1,000 accounts): looks big but no account matches a real
+  complaint, so the agent could never be checked end to end.
+- Writing the expected answers after seeing the agent's output: that is grading your own exam
+  with the answer key you wrote after the test.
+
+**Mentor questions**
+- Q: Isn't mocked account data cheating? A: The customer text is real; account data is private
+  in every company. We made the mock match each complaint and say so openly.
+- Q: Why only 25? A: Each one is hand-checked against the policy. 25 careful cases beat 500
+  unchecked ones for evaluation; we can add more with the same format.
+
+### Step 6c: "No module named 'app'"
+- Python looks for imports starting from the folder of the script being run. Running
+  `scripts/seed_db.py` meant Python searched `scripts/`, where there is no `app`.
+- Pytest worked only because we had told pytest specifically where to look.
+- Fix: made the project an installable package (`[build-system]` + `packages = ["app"]` in
+  `pyproject.toml`). `uv sync` now installs `app` into `.venv` in editable mode, so every
+  script, test, and later the API server and Docker image can `import app`.
+- Why not `sys.path.append(...)` hacks at the top of scripts: fragile, repeated in every file,
+  and breaks when files move.
+
+### Step 6d: Tests passed on SQLite, seeding failed on Neon (foreign key violation)
+- Error: inserting a complaint link for ACC-0001 before ACC-0001 itself existed.
+- Cause 1: the link, payment and outage rows refer to the account only by its id, so
+  SQLAlchemy did not know they had to be written after the account. Fix: `s.flush()` writes
+  customer, account and bills first.
+- Cause 2 (the real lesson): SQLite ignores foreign keys unless told otherwise, so our tests
+  could never catch this. Fix: the test database now turns foreign keys ON, plus a guard test
+  that fails if enforcement is ever lost.
+- Lesson: test environments must enforce the same rules as production, or green tests lie.

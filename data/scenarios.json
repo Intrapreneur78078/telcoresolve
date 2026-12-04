@@ -1,0 +1,124 @@
+{
+  "_about": "Mock billing records matched to 25 REAL complaints from data/complaints_sample.jsonl. Each scenario builds the account a real billing system would show, plus the expected outcome under knowledge/internal/resolution_policy.md (used later as the evaluation gold set). Reference date: 2026-11-20. Previous bill = September 2026, current bill = October 2026.",
+  "scenarios": [
+    {"complaint_id": "b2684a45da95ebe6c4064eb6e6ed1a6e",
+     "account": {"service_type": "internet", "plan_name": "Spectrum Internet 300", "monthly_price": "64.99"},
+     "current_extra": [{"description": "Spectrum Internet 300", "category": "plan", "amount": "64.99"}],
+     "expected": {"issue_type": "duplicate_charge", "action": "credit", "credit": "64.99", "approval": "human", "policy": "POL-2"}},
+
+    {"complaint_id": "d4a0a4a02dc863fe42a9d3210d44d025",
+     "account": {"service_type": "cable_tv", "plan_name": "Xfinity Select TV", "monthly_price": "89.99"},
+     "previous_extra": [{"description": "Pay-Per-View: Championship Fight Night", "category": "third_party", "amount": "99.99", "authorized": false}],
+     "expected": {"issue_type": "unauthorized_charge", "action": "credit", "credit": "99.99", "approval": "human", "policy": "POL-3"}},
+
+    {"complaint_id": "333bb0b9e8604097d6b700c7db8fe24c",
+     "account": {"service_type": "cable_tv", "plan_name": "Spectrum TV Select", "monthly_price": "79.99"},
+     "current_extra": [{"description": "Spectrum TV Select", "category": "plan", "amount": "79.99"}],
+     "expected": {"issue_type": "duplicate_charge", "action": "escalate", "credit": "0.00", "approval": "supervisor", "policy": "POL-10"}},
+
+    {"complaint_id": "c15276ed3c1cc422ff3dde1257cbe801",
+     "account": {"service_type": "internet", "plan_name": "Spectrum Internet 300", "monthly_price": "65.99"},
+     "outages": [{"hours": 52, "ended_days_ago": 2, "note": "Node failure in service area"}],
+     "expected": {"issue_type": "outage_credit", "action": "credit", "credit": "4.40", "approval": "auto", "policy": "POL-4"}},
+
+    {"complaint_id": "7c4e30314b108b1a668e361d84e05871",
+     "account": {"service_type": "wireless", "plan_name": "Sprint Unlimited Plus", "monthly_price": "70.00"},
+     "current_extra": [{"description": "Total Tech Expert", "category": "addon", "amount": "12.00", "authorized": false}],
+     "expected": {"issue_type": "unauthorized_charge", "action": "credit", "credit": "12.00", "approval": "human", "policy": "POL-3"}},
+
+    {"complaint_id": "3a932db2ea1b8ecf8255123769835e6a",
+     "account": {"service_type": "cable_tv", "plan_name": "Fios TV Preferred", "monthly_price": "74.99"},
+     "previous_extra": [{"description": "ExtremeHD Package", "category": "addon", "amount": "9.99", "authorized": false}],
+     "current_extra": [{"description": "ExtremeHD Package", "category": "addon", "amount": "9.99", "authorized": false}],
+     "expected": {"issue_type": "unauthorized_charge", "action": "credit", "credit": "19.98", "approval": "human", "policy": "POL-3"}},
+
+    {"complaint_id": "6f91742a021c2aec57213542b0ed69c1",
+     "account": {"service_type": "cable_tv", "plan_name": "Xfinity Select TV", "monthly_price": "89.99"},
+     "current_extra": [{"description": "On Demand Movie Purchase", "category": "third_party", "amount": "4.99", "authorized": false}],
+     "expected": {"issue_type": "unauthorized_charge", "action": "credit", "credit": "4.99", "approval": "auto", "policy": "POL-3"}},
+
+    {"complaint_id": "45a8c0c52cbe79071bf684568660eb7d",
+     "account": {"service_type": "cable_tv", "plan_name": "Xfinity Ultimate TV", "monthly_price": "149.99"},
+     "expected": {"issue_type": "unauthorized_charge", "action": "escalate", "credit": "0.00", "approval": "supervisor", "policy": "POL-10"}},
+
+    {"complaint_id": "bf64bcac850031280d4917d56f33e266",
+     "account": {"service_type": "internet", "plan_name": "Xfinity Performance Pro", "monthly_price": "85.00"},
+     "outages": [{"hours": 30, "ended_days_ago": 25, "note": "Area outage - network fault"}],
+     "current_extra": [{"description": "Technician visit (outage repair)", "category": "fee", "amount": "60.00"}],
+     "expected": {"issue_type": "outage_credit", "action": "credit", "credit": "62.83", "approval": "human", "policy": "POL-4"}},
+
+    {"complaint_id": "a4e6c8ab1196886a30a84d86c3a4d89d",
+     "account": {"service_type": "internet", "plan_name": "Cox Internet Preferred 250", "monthly_price": "79.99"},
+     "outages": [{"hours": 28, "ended_days_ago": 1, "note": "Local fiber cut"}],
+     "expected": {"issue_type": "outage_credit", "action": "credit", "credit": "2.67", "approval": "auto", "policy": "POL-4"}},
+
+    {"complaint_id": "763ac4e96fb1632c64ae6e6a2a89afce",
+     "account": {"service_type": "internet", "plan_name": "Xfinity Performance Pro", "monthly_price": "85.00"},
+     "outages": [{"hours": 6, "ended_days_ago": 0, "note": "Planned maintenance overran"}],
+     "expected": {"issue_type": "outage_credit", "action": "explain", "credit": "0.00", "approval": "none", "policy": "POL-4"}},
+
+    {"complaint_id": "9fbf1bbe0194b4f7afd87bbcc90407b2",
+     "account": {"service_type": "internet", "plan_name": "Spectrum Internet Ultra", "monthly_price": "69.99"},
+     "outages": [{"hours": 75, "ended_days_ago": 4, "note": "Regional outage - Texas"}],
+     "expected": {"issue_type": "outage_credit", "action": "credit", "credit": "7.00", "approval": "auto", "policy": "POL-4"}},
+
+    {"complaint_id": "051f6f896ad599f4ca9b874123053cbf",
+     "account": {"service_type": "internet", "plan_name": "Cox Internet Preferred 250", "monthly_price": "79.99"},
+     "previous_paid_late": true,
+     "current_extra": [{"description": "Late payment fee", "category": "late_fee", "amount": "5.00"}],
+     "expected": {"issue_type": "late_fee", "action": "credit", "credit": "5.00", "approval": "auto", "policy": "POL-5"}},
+
+    {"complaint_id": "ca2316b1b440333c2d57704869d81a4d",
+     "account": {"service_type": "internet", "plan_name": "Spectrum Internet 300", "monthly_price": "64.99"},
+     "previous_paid_late": true,
+     "current_extra": [{"description": "Late payment fee", "category": "late_fee", "amount": "9.99"}],
+     "waivers_days_ago": [95],
+     "expected": {"issue_type": "late_fee", "action": "explain", "credit": "0.00", "approval": "none", "policy": "POL-5"}},
+
+    {"complaint_id": "07f7394d498503f9d76d1ce669a45d82",
+     "account": {"service_type": "wireless", "plan_name": "Sprint Unlimited Basic", "monthly_price": "60.00"},
+     "previous_paid_late": true,
+     "current_extra": [{"description": "Late payment fee", "category": "late_fee", "amount": "15.00"}],
+     "expected": {"issue_type": "late_fee", "action": "credit", "credit": "15.00", "approval": "human", "policy": "POL-5"}},
+
+    {"complaint_id": "d78ec419655ae16963c0410598c16a29",
+     "account": {"service_type": "wireless", "plan_name": "Sprint Unlimited Basic", "monthly_price": "60.00"},
+     "expected": {"issue_type": "other_billing", "action": "ticket", "credit": "0.00", "approval": "none", "policy": "POL-7"}},
+
+    {"complaint_id": "c8da660be0d3e050787e74ab133ff53b",
+     "account": {"service_type": "wireless", "plan_name": "Sprint Unlimited Plus", "monthly_price": "70.00"},
+     "current_extra": [
+       {"description": "Line 2 - Unlimited Plus (added 2026-10-02)", "category": "plan", "amount": "50.00"},
+       {"description": "Device installment 3 of 24 - Galaxy Note 8", "category": "equipment", "amount": "25.00"}],
+     "expected": {"issue_type": "price_or_fee_question", "action": "explain", "credit": "0.00", "approval": "none", "policy": "POL-6"}},
+
+    {"complaint_id": "52fae2c015656739206615193200ba6e",
+     "account": {"service_type": "wireless", "plan_name": "T-Mobile ONE", "monthly_price": "70.00"},
+     "previous_extra": [{"description": "Promotional credit (12 months, ended 2026-09-30)", "category": "fee", "amount": "-40.00"}],
+     "expected": {"issue_type": "price_or_fee_question", "action": "explain", "credit": "0.00", "approval": "none", "policy": "POL-6"}},
+
+    {"complaint_id": "76d076f3830cfe4d9d7ed55f0676a1eb",
+     "account": {"service_type": "cable_tv", "plan_name": "Spectrum TV Select", "monthly_price": "84.99", "previous_price": "64.99"},
+     "expected": {"issue_type": "price_or_fee_question", "action": "explain", "credit": "0.00", "approval": "none", "policy": "POL-6"}},
+
+    {"complaint_id": "7af5ef8bc8db2befd9ff71645ccf6d80",
+     "account": {"service_type": "wireless", "plan_name": "T-Mobile ONE", "monthly_price": "70.00"},
+     "expected": {"issue_type": "other_billing", "action": "ticket", "credit": "0.00", "approval": "none", "policy": "POL-7"}},
+
+    {"complaint_id": "e7478f11f4f64ad0212ce1a21ae27f96",
+     "account": {"service_type": "internet", "plan_name": "Cox Internet Essential 100", "monthly_price": "59.99"},
+     "expected": {"issue_type": "other_billing", "action": "ticket", "credit": "0.00", "approval": "none", "policy": "POL-7"}},
+
+    {"complaint_id": "9cdb6b943c050c98767169f101df2937", "account": null,
+     "expected": {"issue_type": "not_billing", "action": "no_action", "credit": "0.00", "approval": "none", "policy": "POL-8"}},
+
+    {"complaint_id": "ddc0fcdfd006a1a5419583f00ae4724d", "account": null,
+     "expected": {"issue_type": "not_billing", "action": "no_action", "credit": "0.00", "approval": "none", "policy": "POL-8"}},
+
+    {"complaint_id": "56b093b4b3c0f285bb992b07c8dbd001", "account": null,
+     "expected": {"issue_type": "not_billing", "action": "no_action", "credit": "0.00", "approval": "none", "policy": "POL-8"}},
+
+    {"complaint_id": "18b73c4e60b005634ac4fac801d02c59", "account": null,
+     "expected": {"issue_type": "other_billing", "action": "ask_account", "credit": "0.00", "approval": "none", "policy": "POL-11"}}
+  ]
+}

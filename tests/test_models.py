@@ -3,20 +3,13 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import create_engine, select
+from sqlalchemy import select
 
 from app.db import normalize_url, session_scope
-from app.models import Account, Base, Bill, BillLine, Customer
+from app.models import Account, Bill, BillLine, Customer
 
 
-def make_engine():
-    engine = create_engine("sqlite://")
-    Base.metadata.create_all(engine)
-    return engine
-
-
-def test_bill_with_lines_round_trip():
-    engine = make_engine()
+def test_bill_with_lines_round_trip(engine):
     with session_scope(engine) as s:
         cust = Customer(id="CUS-1", company="comcastcares", display_name="Test User",
                         tenure_months=24)
@@ -37,8 +30,7 @@ def test_bill_with_lines_round_trip():
         assert bill.account.customer.company == "comcastcares"
 
 
-def test_money_is_exact_decimal_not_float():
-    engine = make_engine()
+def test_money_is_exact_decimal_not_float(engine):
     with session_scope(engine) as s:
         s.add(Customer(id="CUS-2", company="x", display_name="y", tenure_months=1))
         s.add(Account(id="ACC-2", customer_id="CUS-2", service_type="wireless",
@@ -48,8 +40,7 @@ def test_money_is_exact_decimal_not_float():
         assert acc.monthly_price * 3 == Decimal("0.30")  # with float this would be 0.30000000000000004
 
 
-def test_rollback_on_error_keeps_database_clean():
-    engine = make_engine()
+def test_rollback_on_error_keeps_database_clean(engine):
     try:
         with session_scope(engine) as s:
             s.add(Customer(id="CUS-3", company="x", display_name="y", tenure_months=1))

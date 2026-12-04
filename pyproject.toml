@@ -15,6 +15,13 @@ dependencies = [
     "pydantic-settings>=2.6",
 ]
 
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
 [dependency-groups]
 dev = [
     "pytest>=8.3",
@@ -25,5 +32,4 @@ dev = [
 line-length = 100
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
 testpaths = ["tests"]
