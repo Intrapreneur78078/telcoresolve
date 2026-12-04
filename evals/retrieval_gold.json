@@ -1,0 +1,160 @@
+{
+ "_about": "Retrieval gold set: for each query, the chunk labels that a correct search must return. Written by hand before measuring. 10 real complaint texts (messy) + 8 clean questions.",
+ "items": [
+  {
+   "id": "real-b2684a45",
+   "query": "double charge this month for service. I always liked @user service, but not enough to pay double 😳",
+   "relevant": [
+    "POL-2"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-7c4e3031",
+   "query": "@sprintcare y am I being charge $12 for total tech expert when it's supposed to be included with TEP+ ? I never asked for it !",
+   "relevant": [
+    "POL-3",
+    "47 CFR 64.2401(g)"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-3a932db2",
+   "query": "Why am I being billed for ExtremeHD, when a. my settop isnt HD b. I never asked for it (my tv is not HD) and 3. on every HD channel it says No Subscription? AND I go through 12 web pages trying to find a way to contact you, and all I find is TWITTER?😠",
+   "relevant": [
+    "POL-3",
+    "Consumer Protections for Cable Bills"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-a4e6c8ab",
+   "query": "my internet has been out for 28 hours, we've tried restarting the modem multiple times. Something is wrong. Please help. Also the bill has been paid so theres no problems there",
+   "relevant": [
+    "POL-4"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-bf64bcac",
+   "query": "your company is charging me a service fee of $60 for an outage that was in my area. Plus, the tech wanted to charge more for rewire. You refuse to take this charge away that is not my issue. Was told I am charge regarding of who is at fault.",
+   "relevant": [
+    "POL-4"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-051f6f89",
+   "query": "im on vacation. I get another late payment email. You never send me \"hey your bill is due\" but you get that late payment email Out on time immediately. Now I have another late charge. Im not calling and handling this on my vacation. I've called twice in the past To set up proper email and text alerts. Im trying to save paper. This is ridiculous. I love cox over Verizon. It's not hard to remind me To pay. Im not paying a late charge. You need to fix the system. Remove the late charge. Send me email alerts. Do your part so I can do mine",
+   "relevant": [
+    "POL-5"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-52fae2c0",
+   "query": "been with customer service 40 minutes now & still can't be helped properly as to why my bill went up $40",
+   "relevant": [
+    "POL-6"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-7af5ef8b",
+   "query": "Help those in need by recycling your old phone and we’ll donate to @user & @user! #GivingTWOgether @user @user you guys never paid my early termination fee from @ATT and they've ruined my credit with collections. @user @user You mean the perfectly amazing phone I had working but between your updates and #apple turned into a $400 paperweight and forced me to lease one and boosted my bill by double because, financing plus insurance... we used to be cool, then you broke my phone! @user @user T mobile your service sucks @user @user Do you have any trade-in deals for people who want to get on your prepaid, no-contract plans? I have like, a Nexus 5X and an iPhone 6S+, unlocked. I want to do the same. ISO of either an 8+ or BlackBerry KEYOne. @user @user Is it not enough that we all get charged extra on our bills for the poor. No free choice.",
+   "relevant": [
+    "POL-7"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-333bb0b9",
+   "query": "On a recorded phone call, @user agent just hung up on me. Because we haven’t already been through enough, guys. See you in court! This after #CableScam company double-bills me, shuts my service off, damages my equipment, lies to me re pricing on a recorded phone call… …Tries to upsell me while I’m bringing up legitimate complaints, sends me a SALES CALL the day they unilaterally cancel my service… …Forcibly takes away my legacy pricing and refuses to give it back, sends me harassing letters, refuses to talk to me about my account… …Lies to me about planned changes to my service and about notes on my account, and values seventeen hours of my time at FOUR DOLLARS?!? Any further contact between your abbhorent scam of a company will be through the courts and through @user I hope you’re ready. @user This one must be in the training manual. First agent hangs up on me when I advise call’s recorded, second agent acts like my signal’s bad! @user Chat agent has been IGNORING ME for the last 20 minutes, to boot. I will ruin your company even if it costs me everything I own.",
+   "relevant": [
+    "POL-10"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "real-d78ec419",
+   "query": "Will I get charged a late fee for using a payment arrangement ?",
+   "relevant": [
+    "POL-7",
+    "POL-5"
+   ],
+   "kind": "real complaint"
+  },
+  {
+   "id": "q1",
+   "query": "How soon must an approved credit appear on the customer's bill?",
+   "relevant": [
+    "POL-12",
+    "47 CFR 76.309(c)(3)"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q2",
+   "query": "How long does a cable company have to respond to a written billing dispute?",
+   "relevant": [
+    "47 CFR 76.1619(b)",
+    "POL-12"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q3",
+   "query": "What is cramming and what do crammed charges look like?",
+   "relevant": [
+    "FAQs on Phone Bill Cramming",
+    "What do cramming charges look like?",
+    "Look for:",
+    "How does cramming occur?"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q4",
+   "query": "Can a customer block third-party charges on their phone bill?",
+   "relevant": [
+    "47 CFR 64.2401(f)",
+    "47 CFR 64.2401(f)(2)"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q5",
+   "query": "roaming fees when traveling abroad",
+   "relevant": [
+    "Understand where you may incur roaming fees",
+    "Plan before traveling internationally"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q6",
+   "query": "How do I file a complaint with the FCC about my phone bill?",
+   "relevant": [
+    "Filing a complaint with the FCC",
+    "Filing a complaint"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q7",
+   "query": "customer threatens to sue the company over a bill",
+   "relevant": [
+    "POL-10"
+   ],
+   "kind": "question"
+  },
+  {
+   "id": "q8",
+   "query": "What is the universal service fee on my phone bill?",
+   "relevant": [
+    "Understanding Typical Charges on Phone Bills"
+   ],
+   "kind": "question"
+  }
+ ]
+}

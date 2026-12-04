@@ -448,3 +448,67 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   checks we made exactly 3 calls. No network needed.
 - Q: What if Jina is down during a customer request? A: Search falls back (next step): skip
   reranking and use the hybrid search order, and log it. The agent degrades, it doesn't die.
+
+## Step 9c: Hybrid search + reranking in Neon (`app/rag/store.py`)
+
+**What we did**
+- `knowledge_chunks` table in Neon with two indexes:
+  - `embedding` (pgvector, HNSW index): search by meaning;
+  - `tsv` (Postgres full-text, GIN index): search by words. Postgres fills it automatically.
+- `build_index()`: embed all chunks with Jina and rewrite the table in ONE transaction.
+- `Retriever.search()`: vector top 20 + keyword top 20 -> RRF merge -> Jina rerank -> top 5.
+- If reranking fails, return the RRF order and mark the result `degraded` (logged).
+- 4 tests for RRF (pure math, no database).
+
+**Why hybrid**
+- Vectors understand meaning: "I want my money back" finds "credit" passages.
+- Keywords catch exact terms vectors blur: "ExtremeHD", "76.309", "cramming".
+- Real complaints contain both kinds of signal, so we use both.
+
+**Why RRF to merge**
+- Vector scores (cosine) and keyword scores (ts_rank) are on different scales and cannot be
+  added. RRF uses only the RANK in each list: 1/(60 + rank). Simple, robust, no tuning.
+
+**Why rerank**
+- Search models embed the question and passage separately (fast, approximate). A reranker
+  reads question and passage together (slower, more accurate), so we only run it on the top
+  20 candidates. Best of both: speed from search, precision from the reranker.
+
+**Other choices**
+- Keyword query uses OR between words (not AND): a messy tweet rarely contains every word
+  of a passage; ranking still prefers chunks with more matching words.
+- HNSW index: fast approximate vector search. With 83 chunks it hardly matters, but it is what
+  you would use with 1M chunks, and costs nothing here.
+- One transaction for re-indexing: searches never see a half-built index.
+- Separate `RagBase`: these Postgres-only column types would break the SQLite tests of the
+  billing tables.
+
+**Why not the alternatives**
+- Vector-only RAG (the common tutorial setup): misses exact terms; we will MEASURE the
+  difference in the next step instead of just claiming it.
+- A separate vector database (Qdrant): one more service; Postgres does both kinds of search.
+
+**Mentor questions**
+- Q: Why not just retrieve more chunks instead of reranking? A: More chunks = more tokens,
+  more noise and more cost per LLM call. Reranking keeps 5 that matter.
+- Q: What happens if Jina is down? A: Embedding failure -> keyword search still works
+  (to be handled in the agent); rerank failure -> hybrid order, flagged as degraded.
+
+## Step 9d: Measuring retrieval (`evals/retrieval_eval.py`)
+
+**What we did**
+- A gold set of 18 queries with the chunk labels a correct search must return:
+  10 REAL complaint texts (messy) + 8 clean questions. Written by hand before measuring.
+- The script runs every query in 4 modes (keyword, vector, hybrid, hybrid+rerank) and reports
+  hit@1, hit@5, MRR, speed and Jina tokens per mode, plus every miss.
+- A test checks every gold label really exists in the index (a typo would silently score 0).
+
+**Why**
+- "Hybrid + reranking is better" is a claim; this table is evidence. It also shows the price
+  (seconds and tokens) of each improvement, so the choice is an engineering trade-off.
+- Misses are printed so we can see WHY a query failed (bad chunk? vague query?).
+
+**Metrics in plain words**
+- hit@1: was the very first result right?
+- hit@5: was a right answer anywhere in what the LLM will read?
+- MRR: how high up was the first right answer on average (1 = always first, 0.5 = second).
