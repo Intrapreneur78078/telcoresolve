@@ -28,6 +28,23 @@ def real_deps() -> Deps:
 
 
 @contextmanager
+def open_graph_pooled():
+    """For the API server: a connection POOL, so several requests can use the checkpointer.
+    Settings required by LangGraph's PostgresSaver: autocommit, no prepared statements
+    (Neon's pooler does not support them), rows as dicts."""
+    from psycopg.rows import dict_row
+    from psycopg_pool import ConnectionPool
+
+    deps = real_deps()
+    with ConnectionPool(plain_postgres_url(), min_size=1, max_size=4, check=ConnectionPool.check_connection,
+                        kwargs={"autocommit": True, "prepare_threshold": 0,
+                                "row_factory": dict_row}) as pool:
+        saver = PostgresSaver(pool)
+        saver.setup()
+        yield build_graph(deps, checkpointer=saver), deps
+
+
+@contextmanager
 def open_graph():
     """Yields (graph, deps). The checkpointer stores paused runs in Neon."""
     deps = real_deps()

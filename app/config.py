@@ -32,6 +32,9 @@ class Settings(BaseSettings):
     embedding_dim: int = 1024
     rerank_model: str = "jina-reranker-v2-base-multilingual"
 
+    # --- API ---
+    api_key: SecretStr = SecretStr("")  # if set, write endpoints require header X-API-Key
+
     # --- Business rules ---
     auto_approve_limit_usd: float = Field(default=10.0, ge=0)
 

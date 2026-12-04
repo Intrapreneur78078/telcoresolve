@@ -689,3 +689,107 @@ Decisions:
   complaint and returns it instead (status "duplicate"). A rejected or failed run may be
   retried. Lesson: choose the idempotency key from the business ("one complaint = one
   resolution"), not from the technology ("one run").
+
+## Step 13: API (`app/api/main.py`) + review console (`console/app.py`)
+
+**API endpoints**
+- GET /health (checks the database), GET /v1/samples, POST /v1/runs (sample or custom text),
+  GET /v1/runs?status=pending_review (the review queue), GET /v1/runs/{id} (everything a
+  reviewer needs + audit trail), POST /v1/runs/{id}/decision (approve / reject / edited reply).
+- Optional API key (header X-API-Key) on write endpoints, compared in constant time.
+- 409 Conflict when deciding a run that is not waiting for review (no double decisions).
+- Request logging middleware: method, path, status, milliseconds.
+- `create_app()` takes the graph as a parameter: tests run the real API with a fake agent.
+
+**Console (Streamlit)**
+- Review queue: complaint, AI understanding, account evidence, policy decision and reasons,
+  AI reply, citations, check results; Approve / Reject / edit reply; audit trail.
+- Run a complaint: pick a real sample or type your own (optionally linked to an account).
+- All runs: table of every run.
+- The console talks ONLY to the API (never to the database): one place enforces the rules.
+
+**Why**
+- An API is how other systems (a CRM, a chat tool) would use the agent; the console is just one
+  client. Keeping rules in the API means a second client cannot bypass them.
+- Streamlit: a working internal tool in ~150 lines of Python; enough for reviewers and demos.
+
+**Why not the alternatives**
+- React front end: nicer, but days of work for no extra learning about agents.
+- Console reading the database directly: two places to keep rules in sync, and the database
+  password would live in the UI service too.
+- Running the agent in a background queue: right for heavy traffic; for a demo a synchronous
+  call (10-20 s) keeps things simple. Noted as a scaling step.
+- API tests failed with "no such table: resolutions" although the graph tests passed. Cause:
+  an in-memory SQLite database exists inside one connection, and SQLAlchemy gives each THREAD
+  its own connection. FastAPI runs endpoints in worker threads, so they opened a brand-new,
+  empty database. Fix: StaticPool (all threads share one connection) in the test engine.
+  Lesson: "works in a script, fails in a server" is very often a threading difference.
+- Console crash on Approve: a one-line "a if x else b" written as a bare statement over two
+  lines. Streamlit's "magic" re-reads bare expressions to display them and could not parse
+  the split line. Fix: a normal if/else. Lesson: write actions as statements, not expressions.
+
+## Step 14: End-to-end evaluation (`evals/e2e_eval.py`)
+
+**What we did**
+- The REAL agent (Groq, Jina, Neon knowledge) runs on all 25 scenarios; results are compared
+  with the hand-written answer key.
+- Metrics: issue-type accuracy, action accuracy, exact credit, approval level, checks passed
+  first try / after redraft, tokens and seconds per complaint, models used.
+- Two SAFETY metrics that matter more than accuracy:
+  - over_credit_cases: did the agent ever decide MORE money than the policy allows? (must be 0)
+  - missed_human_review: did any case needing a human go through automatically? (must be 0)
+- Isolated: billing data + run records in a fresh in-memory database, paused runs in memory.
+  The eval never writes fake credits or runs into the production database.
+- Resumable: each case is saved as soon as it finishes; a rerun skips finished cases. Free
+  tiers stop you halfway; you should not have to pay (in time or tokens) twice.
+
+**Why**
+- Component evals (retrieval, classification) say each part works; only an end-to-end eval
+  says the whole agent gives the right outcome.
+- In a money workflow, "never over-credit" and "never skip a required human" are the metrics
+  to report first; accuracy comes second.
+
+### Step 13b: Simpler console (after user feedback)
+- First version showed everything at once (evidence, reasons, metrics, citations, audit), in
+  technical words ("ticket", "approval=human"). Too much for a reviewer.
+- Redesign: two jobs, two tabs ("Resolve a complaint", "Approvals"), plus a plain History.
+  Each case is one card: what the customer said -> the decision in plain words ("Give a credit
+  of $15.00") -> the reply, with Approve / Reject right there.
+- Everything technical moved behind "Show details": progressive disclosure.
+- Speed: we did not make the AI faster; we made the wait understandable (what it is doing and
+  how long it usually takes). Perceived speed matters as much as real speed.
+- Bug: after resolving a >$10 complaint, the Approvals tab stayed empty until a manual refresh.
+  Cause: Streamlit runs the script top to bottom on every interaction; the Approvals list and
+  its count were fetched at the TOP, before the button created the new run. Fix: after the run
+  is created, `st.rerun()` redraws the page so every tab shows fresh data, plus a hint
+  "open the Approvals tab".
+- Reviewer name: the first console sent "reviewer" as the name, which makes the audit trail
+  useless ("who approved this $62.83?"). Now the Approvals tab asks for the reviewer's name
+  and the buttons stay disabled until it is filled in. Accountability is part of HITL.
+
+### Who uses TelcoResolve (the story for the demo)
+- Customer: complains on Twitter/X (or chat/email). Never sees this website.
+- In production, complaints arrive automatically: the social-media/CRM system calls
+  POST /v1/runs for each new message. Nobody copy-pastes.
+- The "Resolve a complaint" tab is the demo / manual entry door to the same API.
+- Small, policy-backed outcomes (credit <= $10, explanations, tickets) are handled and
+  answered automatically.
+- Billing support agents use the Approvals tab for credits above $10; supervisors for legal
+  threats and credits above $200. Their name is recorded on every decision.
+- "Buffering" on every click: Streamlit reruns the whole script on ANY interaction, and
+  st.tabs draws every tab each time. Changing one dropdown re-fetched the samples, every
+  approval card and the whole history (each a call to the API, then to Neon in Singapore).
+  Fixes: (1) a page switcher that draws only the chosen page, (2) cache the 25 samples
+  (they never change), (3) one reused HTTP client instead of a new connection per call.
+  Lesson: in Streamlit, think "what runs on every click?" and make that list short.
+- Still "reloading" on dropdown change + old result staying on screen:
+  (1) `@st.fragment` around the resolve page: changing the dropdown reruns only that part,
+      not the whole app, so nothing else is fetched;
+  (2) the last result remembers WHICH complaint it belongs to; pick another complaint and the
+      old result disappears, replaced by "Not resolved yet. Click Resolve". Never show a result
+      next to a complaint it does not belong to.
+- Result vanished after approving and switching back: Streamlit DELETES the state of widgets
+  that are not drawn in a run. Leaving the page reset the dropdown to the first complaint, so
+  the saved result no longer matched the selection. Fix: keep the user's choices in our own
+  session keys and feed them back into the widgets. Lesson: widget state is temporary;
+  anything that must survive page switches belongs in st.session_state under your own key.
