@@ -24,7 +24,10 @@ class Settings(BaseSettings):
 
     # --- Models (safe defaults, can be changed without touching code) ---
     llm_model: str = "openai/gpt-oss-120b"
-    llm_fallback_model: str = "llama-3.3-70b-versatile"
+    llm_fallback_model: str = "openai/gpt-oss-20b"   # smaller, also supports strict JSON
+    llm_timeout_s: float = 60.0
+    llm_reasoning_effort: str = "low"   # gpt-oss thinks before answering; "low" = faster, cheaper
+    llm_max_tokens_per_run: int = Field(default=20_000, ge=1000)  # budget per complaint
     embedding_model: str = "jina-embeddings-v3"
     embedding_dim: int = 1024
     rerank_model: str = "jina-reranker-v2-base-multilingual"

@@ -1,0 +1,246 @@
+{
+  "prompt": "understand-v1",
+  "accuracy": 0.84,
+  "rows": [
+    {
+      "id": "b2684a45",
+      "expected": "duplicate_charge",
+      "got": "duplicate_charge",
+      "ok": true,
+      "query": "duplicate charge on monthly telecom bill",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "d4a0a4a0",
+      "expected": "unauthorized_charge",
+      "got": "unauthorized_charge",
+      "ok": true,
+      "query": "unauthorized pay per view charge credit not applied",
+      "amount": 100.0,
+      "legal": false
+    },
+    {
+      "id": "333bb0b9",
+      "expected": "duplicate_charge",
+      "got": "duplicate_charge",
+      "ok": true,
+      "query": "customer double billed and service cancelled dispute policy",
+      "amount": null,
+      "legal": true
+    },
+    {
+      "id": "c15276ed",
+      "expected": "outage_credit",
+      "got": "outage_credit",
+      "ok": true,
+      "query": "refund for internet and TV service outage",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "7c4e3031",
+      "expected": "unauthorized_charge",
+      "got": "unauthorized_charge",
+      "ok": true,
+      "query": "unauthorized charge for Total Tech Expert service included in TEP+ plan",
+      "amount": 12.0,
+      "legal": false
+    },
+    {
+      "id": "3a932db2",
+      "expected": "unauthorized_charge",
+      "got": "unauthorized_charge",
+      "ok": true,
+      "query": "customer charged for HD package not subscribed",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "6f91742a",
+      "expected": "unauthorized_charge",
+      "got": "unauthorized_charge",
+      "ok": true,
+      "query": "unauthorized charge for cable add\u2011on not ordered",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "45a8c0c5",
+      "expected": "unauthorized_charge",
+      "got": "unauthorized_charge",
+      "ok": true,
+      "query": "customer charged for service not ordered dispute telecom unauthorized charge",
+      "amount": 355.74,
+      "legal": true
+    },
+    {
+      "id": "bf64bcac",
+      "expected": "outage_credit",
+      "got": "outage_credit",
+      "ok": true,
+      "query": "outage service fee credit policy telecom US",
+      "amount": 60.0,
+      "legal": false
+    },
+    {
+      "id": "a4e6c8ab",
+      "expected": "outage_credit",
+      "got": "outage_credit",
+      "ok": true,
+      "query": "internet service outage credit policy telecom US",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "763ac4e9",
+      "expected": "outage_credit",
+      "got": "outage_credit",
+      "ok": true,
+      "query": "bill credit for service outage telecom policy",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "9fbf1bbe",
+      "expected": "outage_credit",
+      "got": "outage_credit",
+      "ok": true,
+      "query": "internet outage credit policy for service disruptions",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "051f6f89",
+      "expected": "late_fee",
+      "got": "late_fee",
+      "ok": true,
+      "query": "late fee removal request and billing alerts policy",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "ca2316b1",
+      "expected": "late_fee",
+      "got": "late_fee",
+      "ok": true,
+      "query": "late fee waiver policy when e\u2011bill not received",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "07f7394d",
+      "expected": "late_fee",
+      "got": "late_fee",
+      "ok": true,
+      "query": "late fee charged after automatic payment failed",
+      "amount": 15.0,
+      "legal": false
+    },
+    {
+      "id": "d78ec419",
+      "expected": "other_billing",
+      "got": "late_fee",
+      "ok": false,
+      "query": "late fee applied when using payment arrangement",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "c8da660b",
+      "expected": "price_or_fee_question",
+      "got": "duplicate_charge",
+      "ok": false,
+      "query": "customer charged double bill duplicate charge telecom",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "52fae2c0",
+      "expected": "price_or_fee_question",
+      "got": "price_or_fee_question",
+      "ok": true,
+      "query": "customer bill increased $40 explanation request",
+      "amount": 40.0,
+      "legal": false
+    },
+    {
+      "id": "76d076f3",
+      "expected": "price_or_fee_question",
+      "got": "price_or_fee_question",
+      "ok": true,
+      "query": "unexpected bill increase without notification telecom policy",
+      "amount": 20.0,
+      "legal": false
+    },
+    {
+      "id": "7af5ef8b",
+      "expected": "other_billing",
+      "got": "price_or_fee_question",
+      "ok": false,
+      "query": "early termination fee dispute collections credit impact telecom billing policy",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "e7478f11",
+      "expected": "other_billing",
+      "got": "other_billing",
+      "ok": true,
+      "query": "check payment not processed billing system payment not posted late fee",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "9cdb6b94",
+      "expected": "not_billing",
+      "got": "not_billing",
+      "ok": true,
+      "query": "no billing issue customer comment about pricing",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "ddc0fcdf",
+      "expected": "not_billing",
+      "got": "price_or_fee_question",
+      "ok": false,
+      "query": "Netflix price increase billing policy cable package inclusion",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "56b093b4",
+      "expected": "not_billing",
+      "got": "not_billing",
+      "ok": true,
+      "query": "customer coverage issues after adding lines and plan change",
+      "amount": null,
+      "legal": false
+    },
+    {
+      "id": "18b73c4e",
+      "expected": "other_billing",
+      "got": "other_billing",
+      "ok": true,
+      "query": "billing dispute credit offer insufficient after unresolved issue",
+      "amount": 20.0,
+      "legal": false
+    }
+  ],
+  "legal_disagree": [],
+  "retrieval": {
+    "vector": {
+      "raw": 0.7,
+      "rewritten": 0.8
+    },
+    "hybrid": {
+      "raw": 0.5,
+      "rewritten": 0.7
+    },
+    "hybrid+rerank": {
+      "raw": 0.7,
+      "rewritten": 0.8
+    }
+  }
+}
