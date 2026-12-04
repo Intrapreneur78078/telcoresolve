@@ -21,8 +21,9 @@ services:
     runtime: docker
     plan: free
     region: singapore
-    dockerCommand: sh -c "streamlit run console/app.py --server.port $PORT --server.address 0.0.0.0 --server.headless true"
     envVars:
+      - key: APP_ROLE
+        value: console       # start.sh runs Streamlit instead of the API
       - key: API_URL
         sync: false          # the API's public URL, e.g. https://telcoresolve-api.onrender.com
       - key: API_KEY

@@ -21,6 +21,7 @@ COPY console ./console
 COPY prompts ./prompts
 COPY data/complaints_sample.jsonl data/scenarios.json ./data/
 COPY knowledge/internal ./knowledge/internal
+COPY start.sh ./start.sh
 RUN uv sync --frozen --no-dev
 
 # run as a normal user, not root
@@ -29,5 +30,5 @@ USER appuser
 
 ENV PATH="/app/.venv/bin:$PATH" PORT=8000
 EXPOSE 8000
-# Render sets $PORT. --proxy-headers: Render's load balancer forwards the real client info.
-CMD ["sh", "-c", "uvicorn app.api.main:app_factory --factory --host 0.0.0.0 --port ${PORT} --proxy-headers"]
+# start.sh runs the API by default, or the console when APP_ROLE=console (see render.yaml).
+CMD ["sh", "start.sh"]
