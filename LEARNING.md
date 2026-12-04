@@ -140,3 +140,58 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   re-download to change a cleaning rule).
 - Committing all 10K rows: not needed for the app; 500 is enough for development and evals,
   and the full set can be rebuilt with two commands.
+
+## Step 4: Real knowledge base (`scripts/fetch_knowledge.py`)
+
+**What we did**
+- Download 7 real public documents and save each as plain text in `knowledge/sources/`:
+  - 3 federal regulations from eCFR (official API): truth-in-billing (47 CFR 64.2401),
+    cable customer service incl. refunds/credits (76.309), cable bill contents (76.1619).
+  - 4 FCC consumer guides (web pages and PDFs) on bills, cramming, cable bills.
+- `index.json` records each document's title, URL and fetch date (provenance).
+
+**Why**
+- Real regulations = the agent's answers can cite the actual law a telecom company follows.
+- Saved once, committed to git: the app never browses the web at runtime. If fcc.gov is down
+  or changes its page layout, our agent still works.
+- US government documents are public domain, so committing them is allowed.
+- Provenance (URL + date) answers "where did this answer come from, and how fresh is it?"
+- Retries with growing waits (2s, 4s, 8s...) on rate limits/server errors; one failed source
+  does not stop the others; a document with almost no text is treated as a failure
+  (catches "we downloaded an error page" problems).
+
+**Why not the alternatives**
+- Scraping at runtime: slow, fragile, and the site can block or change at any time.
+- Copying text by hand: not reproducible, and you cannot prove where it came from.
+- Saving raw HTML: full of menus and footers; plain text is smaller and cleaner to search.
+- eCFR API instead of scraping ecfr.gov pages: an official API is stable and allowed.
+
+**Mentor questions**
+- Q: What if a regulation changes? A: Re-run the script; `index.json` shows the fetch date,
+  and git shows exactly what changed in the text.
+- Q: Is any of this knowledge invented? A: No. The only document we write ourselves is the
+  internal resolution policy (next step), and it is labelled as such.
+
+### Step 4b: fcc.gov blocked our script (HTTP 403)
+- eCFR (an official API) worked; fcc.gov pages returned 403 Forbidden. Big sites use bot
+  protection that blocks scripts even for public documents.
+- Our design already handled it well: the 3 good documents were saved, the 4 failures were
+  listed, nothing crashed.
+- Fix: a documented fallback. A human saves the 4 files once from a normal browser into
+  `knowledge/manual/`; the script reads them from there and records
+  "manual browser download" in `index.json`, so provenance stays honest.
+- Why not fake a browser or use a mirror site to get around the block: the site owner chose
+  to block scripts; respecting that is the professional choice, and mirrors may be outdated.
+- The FCC "Cramming" guide URL now redirects to "Understanding Your Telephone Bill", which
+  already contains the cramming FAQs. We removed it from the list: indexing the same text
+  twice would make search return duplicates. (Real-world lesson: sources move and merge;
+  check what a URL actually serves.)
+- "Microsoft Print to PDF" saves pages as pictures (no text layer), so 0 characters were
+  extracted. The size check caught it instead of silently indexing empty documents.
+  Fix: use the browser's own "Save as PDF", or download the original PDF.
+- Dropped "Phone Bill Facts": an infographic with ~500 characters, already covered by the
+  bill guide. Fewer, richer documents beat many thin ones for search quality.
+- The bill guide web page saved as a PDF still gave almost no text (the page renders its
+  content in a way the print-out does not keep). The FCC publishes the same guide as an
+  official PDF, so we switched the source to that PDF. Lesson: prefer the publisher's own
+  document file over a print-out of a web page.

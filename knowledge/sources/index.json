@@ -1,0 +1,42 @@
+[
+  {
+    "id": "cfr-47-64-2401",
+    "title": "47 CFR 64.2401 - Truth-in-billing requirements",
+    "type": "ecfr",
+    "url": "https://www.ecfr.gov/current/title-47/section-64.2401",
+    "fetched": "2026-12-04",
+    "chars": 4878
+  },
+  {
+    "id": "cfr-47-76-309",
+    "title": "47 CFR 76.309 - Cable customer service obligations (billing, refunds, credits)",
+    "type": "ecfr",
+    "url": "https://www.ecfr.gov/current/title-47/section-76.309",
+    "fetched": "2026-12-04",
+    "chars": 6442
+  },
+  {
+    "id": "cfr-47-76-1619",
+    "title": "47 CFR 76.1619 - Information on cable subscriber bills",
+    "type": "ecfr",
+    "url": "https://www.ecfr.gov/current/title-47/section-76.1619",
+    "fetched": "2026-12-04",
+    "chars": 989
+  },
+  {
+    "id": "fcc-understanding-your-bill",
+    "title": "FCC Guide - Understanding Your Telephone Bill",
+    "type": "pdf (manual browser download)",
+    "url": "https://www.fcc.gov/sites/default/files/understanding_your_telephone_bill.pdf",
+    "fetched": "2026-12-04",
+    "chars": 19013
+  },
+  {
+    "id": "fcc-cable-bill-protections",
+    "title": "FCC Guide - Consumer Protections for Cable Bills",
+    "type": "pdf (manual browser download)",
+    "url": "https://www.fcc.gov/sites/default/files/consumer_protections_for_cable_bills.pdf",
+    "fetched": "2026-12-04",
+    "chars": 3498
+  }
+]
