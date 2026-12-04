@@ -317,3 +317,68 @@ Windows never breaks on Linux with errors like `/bin/sh^M: bad interpreter`.
   could never catch this. Fix: the test database now turns foreign keys ON, plus a guard test
   that fails if enforcement is ever lost.
 - Lesson: test environments must enforce the same rules as production, or green tests lie.
+
+## Step 7: Policy engine (`app/policy.py`)
+
+**What we did**
+- `load_facts()` copies an account's bills, outages and waivers out of the database into plain
+  Python objects.
+- `decide(issue_type, complaint, facts)` applies the written policy and returns the action,
+  credit, approval level, policy section and the reasons (an audit trail in plain English).
+- Rules in priority order: not billing -> legal/regulator words (escalate) -> account not
+  found (ask privately) -> question/other -> the four credit rules -> approval limits.
+- Tests: the engine reproduces all 25 hand-written expected outcomes exactly; escalation words
+  ("issue" must not trigger "sue"); approval boundaries ($10.00 auto, $10.01 human); and the
+  policy document and settings agree on the $10 limit.
+- Fixed a contradiction we found while coding: POL-10 said "escalate when the account is not
+  found" but our answer key said "ask privately" (POL-11). Policy updated to v1.1.
+
+**Why**
+- This is the referee. The LLM understands messy text; this code does the money. Every credit
+  the LLM proposes will be compared with `decide()`. A mismatch = hallucination caught.
+- Deterministic: same input, same output; can be unit-tested; auditors can read the reasons.
+- `Decimal` with ROUND_HALF_UP: money rounds the way people expect ($6.999 -> $7.00).
+- Separating `load_facts` (database) from `decide` (pure logic) makes the logic testable
+  without any database, and reusable by the agent's tools.
+
+**Why not the alternatives**
+- Asking the LLM to calculate credits: LLMs are unreliable at arithmetic and may invent rules.
+- A rules engine library: overkill for 13 rules; plain Python is clearer to read and test.
+- Detecting legal threats only with the LLM: a regex is free, instant and never misses the
+  listed words; the LLM can add judgement on top later (both must agree to skip escalation).
+
+**Mentor questions**
+- Q: How do you stop the AI from giving away money? A: It cannot. The AI proposes, the policy
+  engine recomputes from account data, and only matching, in-limit credits go forward.
+- Q: How did you validate the policy code? A: Against a 25-case answer key written by hand
+  from the policy document before the code existed.
+
+## Step 8: Agent tools (`app/tools.py`)
+
+**What we did**
+- 4 read-only tools: `find_account` (CRM lookup from complaint), `get_bills`, `get_outages`,
+  `get_payments`. Each returns validated Pydantic objects.
+- A `TOOLS` registry: name + description the LLM will read when choosing which tools to call.
+- Tests: found / not found, no personal data leaks, unauthorized lines visible, late payment
+  days computed, every output serialises to JSON.
+
+**Why**
+- Tools are the agent's eyes: the LLM never sees the database, only these views.
+- Structured outputs (Pydantic) = the LLM gets clean, consistent JSON, and our code can trust
+  the types (Decimal money, real dates).
+- Minimum data: no customer names in tool results, so they never reach Groq (privacy by design).
+- "Not found" returns None/empty, not an exception: missing data is a normal situation the
+  agent must handle (ask the customer), not a crash.
+- Read-only: looking things up is safe to do automatically. Writing (credits, tickets) will be
+  separate actions that run only after approval.
+
+**Why not the alternatives**
+- Giving the LLM a SQL tool ("write any query"): it could read every customer's data, write
+  bad queries, or be tricked by a prompt injection into dumping tables. Narrow tools are safe.
+- Returning raw database objects: they leak every column and are not JSON-safe.
+
+**Mentor questions**
+- Q: What stops the agent from reading other customers' data? A: Tools only accept the account
+  found for this complaint; there is no general query tool.
+- Q: Why are actions separate from tools? A: Reads are safe to automate; writes change money
+  and must pass the policy check and human approval first.

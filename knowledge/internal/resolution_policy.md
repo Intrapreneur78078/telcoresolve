@@ -2,7 +2,7 @@
 
 > ILLUSTRATIVE INTERNAL POLICY. Written for this project, modelled on the real FCC rules in
 > knowledge/sources/. Real companies keep their own version of this document private.
-> Version 1.0 - 2026-12-04
+> Version 1.1 - 2026-12-04 (1.1: 'account not identified' moved from POL-10 to POL-11)
 
 ## POL-1 Scope
 This policy tells billing support agents how to resolve customer billing complaints for
@@ -53,13 +53,13 @@ problems with no billing request), reply politely and take no action.
 
 ## POL-10 Mandatory escalation
 Escalate to a supervisor, without proposing a credit, if the customer mentions a lawsuit,
-a lawyer, the FCC, a state regulator or a complaint to a government agency, or if the
-account cannot be identified with confidence.
+a lawyer, court, the FCC, a state regulator, the authorities or a complaint to a government
+agency.
 
 ## POL-11 Identity and privacy
 Never ask for or repeat full account numbers, passwords or card numbers in a public reply.
-If the account cannot be found, ask the customer to send account details through a private
-channel.
+If the account cannot be identified with confidence, do not guess and do not propose a credit:
+ask the customer to send account details through a private channel.
 
 ## POL-12 Timing commitments
 - Approved credits appear no later than the customer's next billing cycle
