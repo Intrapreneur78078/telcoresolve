@@ -87,11 +87,15 @@ def test_big_credit_pauses_then_approval_applies_it_once():
     assert st["status"] == "completed" and count(engine, AppliedCredit, run_id) == 1
 
 
-def test_rejection_applies_nothing():
+def test_rejection_applies_nothing_and_hands_case_to_a_person():
     graph, engine = make(u("late_fee", 15.0), [good("15.00", "POL-5")])
     run_id, _ = start_run(graph, engine, LATE, TEXTS[LATE], today=str(TODAY))
-    st = resume_run(graph, run_id, {"decision": "reject", "reviewer": "ameer"})
+    st = resume_run(graph, run_id, {"decision": "reject", "reviewer": "ameer",
+                                    "reason": "customer already called"})
     assert st["status"] == "rejected" and count(engine, AppliedCredit, run_id) == 0
+    with session_scope(engine) as s:
+        ticket = s.scalar(select(Ticket).where(Ticket.run_id == run_id))
+    assert ticket.queue == "manual_review" and "customer already called" in ticket.summary
 
 
 def test_bad_first_draft_is_fixed_by_redraft():
@@ -148,9 +152,9 @@ def test_same_complaint_twice_does_not_start_a_second_run():
     assert second_id == first_id and st["status"] == "duplicate"
 
 
-def test_rejected_complaint_can_be_run_again():
+def test_rejected_complaint_counts_as_handled():
     graph, engine = make(u("late_fee", 15.0), [good("15.00", "POL-5"), good("15.00", "POL-5")])
     first_id, _ = start_run(graph, engine, LATE, TEXTS[LATE], today=str(TODAY))
     resume_run(graph, first_id, {"decision": "reject", "reviewer": "ameer"})
     second_id, st = start_run(graph, engine, LATE, TEXTS[LATE], today=str(TODAY))
-    assert second_id != first_id and "__interrupt__" in st
+    assert second_id == first_id and st == {"status": "duplicate", "existing_status": "rejected"}

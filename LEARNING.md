@@ -848,3 +848,11 @@ Decisions:
   a test environment, not a second resolution.
 - Next improvement (not built): real login with roles (agent / supervisor); the reviewer
   becomes the logged-in user, which is more trustworthy than a typed name.
+
+### Step 16b: Reject = "a person will handle it"
+- Before: a rejected complaint could be resolved again, which produced the same proposal and
+  left the customer with no answer and no owner.
+- Now: Reject creates a `manual_review` ticket with the reviewer's name and an optional reason,
+  and the complaint counts as handled (resolving it again says "already handled").
+  Only FAILED runs (the AI never finished) may be retried. Reset demo still clears everything.
+- Lesson: every path through a workflow must end with an owner and an outcome, including "no".

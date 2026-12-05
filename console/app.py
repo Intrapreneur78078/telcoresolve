@@ -26,7 +26,7 @@ ACTION_WORDS = {
 STATUS_WORDS = {
     "completed": ("✅", "Done"),
     "pending_review": ("⏳", "Waiting for your approval"),
-    "rejected": ("🚫", "Rejected"),
+    "rejected": ("🚫", "Rejected – a person handles it"),
     "failed": ("⚠️", "AI unavailable – handle manually"),
     "running": ("🔄", "Working"),
 }
@@ -92,6 +92,8 @@ def case_card(run_id: str, show_buttons: bool):
                                  key=f"reply-{run_id}", height=110)
             if d.get("problems"):
                 st.warning("The AI's reply did not pass the safety checks. Please edit it.")
+            reason = st.text_input("Reason if you reject (optional)", key=f"why-{run_id}",
+                                   placeholder="e.g. customer already called us")
             col1, col2 = st.columns(2)
             reviewer = st.session_state.get("reviewer", "").strip()
             if col1.button("✅ Approve and send", key=f"ok-{run_id}", type="primary",
@@ -104,10 +106,10 @@ def case_card(run_id: str, show_buttons: bool):
                 else:
                     st.success("Approved. Credit/ticket applied and reply sent.")
                     st.rerun()
-            if col2.button("🚫 Reject", key=f"no-{run_id}", use_container_width=True,
-                           disabled=not reviewer):
+            if col2.button("🚫 Reject – I'll handle it", key=f"no-{run_id}",
+                           use_container_width=True, disabled=not reviewer):
                 api("POST", f"/v1/runs/{run_id}/decision",
-                    json={"decision": "reject", "reviewer": reviewer})
+                    json={"decision": "reject", "reviewer": reviewer, "reason": reason or None})
                 st.rerun()
         else:
             st.info(draft.get("customer_reply", ""))

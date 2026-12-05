@@ -175,6 +175,7 @@ def build_graph(deps: Deps, checkpointer=None):
         })
         review = {"decision": answer.get("decision", "reject"),
                   "reviewer": answer.get("reviewer", "unknown"),
+                  "reason": answer.get("reason") or "",
                   "reply": answer.get("reply") or state["draft"]["customer_reply"]}
         if review["decision"] == "approve" and review["reply"] != state["draft"]["customer_reply"]:
             # The human edited the reply: the same safety checks apply to humans' edits.
@@ -212,9 +213,16 @@ def build_graph(deps: Deps, checkpointer=None):
     def n_finalize(state: State) -> dict:
         status = state.get("status")
         if state.get("review", {}).get("decision") == "reject":
+            # Reject = "the AI got this wrong, a person will handle it". The complaint gets an
+            # owner: a manual-review ticket, so the customer is not left without an answer.
             status = "rejected"
+            review = state["review"]
+            actions.create_ticket(
+                deps.engine, state["run_id"], state.get("account_id"), "manual_review",
+                f"Rejected by {review['reviewer']}: {review.get('reason') or 'no reason given'}"
+                f" | {state['understanding']['summary']}")
             actions.save_resolution(deps.engine, state["run_id"], status="rejected",
-                                    reviewer=state["review"]["reviewer"])
+                                    reviewer=review["reviewer"])
         log(state, "finalize", {"status": status, "tokens_used": state.get("tokens_used", 0)})
         return {"status": status}
 
@@ -259,8 +267,8 @@ def start_run(graph, engine: Engine, complaint_id: str, complaint: str,
     """Start a run. Returns (run_id, state). If it paused, state has '__interrupt__'.
 
     Idempotent per complaint: if this complaint already has a run that is in progress,
-    waiting for review or completed, we return that run instead of starting a second one
-    (a second run could credit the same customer twice)."""
+    waiting for review, completed or rejected (= handed to a person), we return that run
+    instead of starting a second one (a second run could credit the same customer twice)."""
     existing = active_run_for(engine, complaint_id)
     if existing:
         return existing.run_id, {"status": "duplicate", "existing_status": existing.status}
@@ -282,7 +290,9 @@ def active_run_for(engine: Engine, complaint_id: str):
     with session_scope(engine) as s:
         return s.scalar(select(Resolution).where(
             Resolution.complaint_id == complaint_id,
-            Resolution.status.in_(["running", "pending_review", "completed"])))
+            # Every status except "failed" means a person or the agent owns this complaint.
+            # "failed" = the AI never finished (provider down), so a retry is allowed.
+            Resolution.status.in_(["running", "pending_review", "completed", "rejected"])))
 
 
 def resume_run(graph, run_id: str, answer: dict[str, Any]) -> dict:

@@ -41,6 +41,7 @@ class DecisionRequest(BaseModel):
     decision: Literal["approve", "reject"]
     reviewer: str = Field(min_length=1, max_length=80)
     reply: str | None = Field(None, max_length=2000, description="edited reply (optional)")
+    reason: str | None = Field(None, max_length=300, description="why rejected (optional)")
 
 
 def require_key(x_api_key: str = Header(default="")) -> None:
