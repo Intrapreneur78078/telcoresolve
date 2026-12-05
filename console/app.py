@@ -124,6 +124,30 @@ def case_card(run_id: str, show_buttons: bool):
             st.caption(f"Run {run_id} · {d.get('tokens_used')} AI tokens")
 
 
+def wait_for_api(max_wait_s: int = 120) -> bool:
+    """Free Render services sleep when idle; the first request wakes them (~1 minute).
+    Instead of showing an error, poll /health until the API answers with real JSON."""
+    import time
+    deadline = time.time() + max_wait_s
+    while time.time() < deadline:
+        try:
+            r = http_client().get("/health", timeout=15)
+            if r.status_code == 200 and r.json().get("status") == "ok":
+                return True
+        except (httpx.HTTPError, ValueError):  # not up yet, or a "waking up" HTML page
+            pass
+        time.sleep(3)
+    return False
+
+
+if not st.session_state.get("api_awake"):
+    with st.spinner("Waking up the AI service… free hosting sleeps when idle, this takes about "
+                    "a minute the first time."):
+        st.session_state["api_awake"] = wait_for_api()
+    if not st.session_state["api_awake"]:
+        st.error("The AI service did not wake up. Please refresh the page in a minute.")
+        st.stop()
+
 st.title("📞 TelcoResolve")
 st.caption("AI resolves billing complaints. Money above $10 always waits for a person.")
 

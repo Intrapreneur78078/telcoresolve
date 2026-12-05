@@ -832,3 +832,8 @@ Decisions:
   http:// URL that Render redirects to https://; httpx does not follow redirects unless told
   to. Fix: follow_redirects=True, and a clear error showing status, content type and the start
   of the body when a reply is not JSON. Lesson: make errors show what was actually received.
+- Cold start: free Render services sleep after 15 idle minutes. Opening the console first
+  showed errors until the API woke up. Fix: on first load the console polls /health (every
+  3 s, up to 2 minutes) behind a friendly "Waking up the AI service…" message, and only then
+  draws the page. Same idea as a health/readiness check: don't send work to a service that
+  is not ready yet; wait, retry, and tell the user what is happening.
