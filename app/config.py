@@ -34,6 +34,7 @@ class Settings(BaseSettings):
 
     # --- API ---
     api_key: SecretStr = SecretStr("")  # if set, write endpoints require header X-API-Key
+    demo_mode: bool = True  # allows POST /v1/admin/reset-demo. Set DEMO_MODE=false in real use
 
     # --- Business rules ---
     auto_approve_limit_usd: float = Field(default=10.0, ge=0)

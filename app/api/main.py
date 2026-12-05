@@ -19,12 +19,12 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 
 from app.agent.graph import resume_run, start_run
 from app.config import get_settings
 from app.db import session_scope
-from app.models import Account, AuditEvent, ComplaintLink, Resolution
+from app.models import Account, AppliedCredit, AuditEvent, ComplaintLink, Resolution, Ticket
 from app.seed import TODAY, load_scenarios
 
 log = logging.getLogger("telcoresolve.api")
@@ -149,6 +149,27 @@ def create_app(open_graph_cm=None) -> FastAPI:
             raise HTTPException(409, "this run is not waiting for a review")
         state = resume_run(app.state.graph, run_id, req.model_dump())
         return _run_view(run_id, state)
+
+    @app.post("/v1/admin/reset-demo", dependencies=[Depends(require_key)])
+    def reset_demo():
+        """DEMO ONLY: forget every run so the 25 real complaints can be resolved again.
+        Clears runs, credits, tickets, audit events, custom complaints and saved checkpoints.
+        Billing accounts and the knowledge index are kept. Disabled when DEMO_MODE=false."""
+        if not get_settings().demo_mode:
+            raise HTTPException(403, "reset is disabled (DEMO_MODE=false)")
+        engine = app.state.deps.engine
+        with session_scope(engine) as s:
+            run_ids = list(s.scalars(select(Resolution.run_id)))
+        for run_id in run_ids:                       # paused/finished agent state
+            app.state.graph.checkpointer.delete_thread(run_id)
+        with session_scope(engine) as s:
+            counts = {name: s.execute(delete(model)).rowcount for name, model in [
+                ("credits", AppliedCredit), ("tickets", Ticket), ("audit_events", AuditEvent),
+                ("runs", Resolution)]}
+            counts["custom_complaints"] = s.execute(
+                delete(ComplaintLink).where(ComplaintLink.complaint_id.like("custom-%"))).rowcount
+        log.warning("DEMO RESET: %s", counts)
+        return {"reset": True, **counts}
 
     def _run_view(run_id: str, state: dict) -> dict:
         return {"run_id": run_id, "status": state.get("status"),

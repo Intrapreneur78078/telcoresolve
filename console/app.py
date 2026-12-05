@@ -220,6 +220,15 @@ elif page == "Approvals":
         case_card(row["run_id"], show_buttons=True)
 
 else:
+    with st.expander("🧪 Demo tools"):
+        st.write("Start the demo again: forget every run, credit, ticket and approval so all real "
+                 "complaints can be resolved fresh. Customer accounts are not changed.")
+        sure = st.checkbox("Yes, clear all demo results")
+        if st.button("Reset demo", disabled=not sure):
+            out = api("POST", "/v1/admin/reset-demo")
+            st.session_state.pop("last", None)
+            st.success(f"Demo reset: {out['runs']} runs and {out['credits']} credits cleared.")
+            st.rerun()
     runs = api("GET", "/v1/runs", params={"limit": 100})
     st.dataframe(
         [{"When": r["updated_at"][:16].replace("T", " "),

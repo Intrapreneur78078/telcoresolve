@@ -74,3 +74,19 @@ def test_api_key_is_enforced_when_configured(monkeypatch):
         assert c.post("/v1/runs", json={"complaint_id": OUTAGE}).status_code == 401
         ok = c.post("/v1/runs", json={"complaint_id": OUTAGE}, headers={"X-API-Key": "s3cret"})
         assert ok.status_code == 200
+
+
+def test_reset_demo_makes_complaints_fresh_again():
+    with client_for(u("late_fee", 15.0), [good("15.00", "POL-5"), good("15.00", "POL-5")]) as c:
+        first = c.post("/v1/runs", json={"complaint_id": LATE}).json()
+        assert c.post("/v1/runs", json={"complaint_id": LATE}).json()["status"] == "duplicate"
+        out = c.post("/v1/admin/reset-demo").json()
+        assert out["runs"] == 1 and c.get("/v1/runs").json() == []
+        again = c.post("/v1/runs", json={"complaint_id": LATE}).json()
+        assert again["run_id"] != first["run_id"] and again["waiting_for_review"]
+
+
+def test_reset_is_refused_outside_demo_mode(monkeypatch):
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    with client_for(u("outage_credit"), []) as c:
+        assert c.post("/v1/admin/reset-demo").status_code == 403

@@ -837,3 +837,14 @@ Decisions:
   3 s, up to 2 minutes) behind a friendly "Waking up the AI service…" message, and only then
   draws the page. Same idea as a health/readiness check: don't send work to a service that
   is not ready yet; wait, retry, and tell the user what is happening.
+
+## Step 16: Reset demo (`POST /v1/admin/reset-demo`, History -> Demo tools)
+- Clears runs, credits, tickets, audit events, custom complaints and LangGraph checkpoints, so
+  all 25 real complaints can be resolved again. Billing accounts and knowledge are kept.
+- Protected three ways: API key required, a confirmation checkbox in the console, and it only
+  works while DEMO_MODE=true (in a real deployment set DEMO_MODE=false -> 403).
+- Why not "log in as another user and resolve again": one complaint = one customer's real
+  problem; resolving it twice would credit the customer twice. Replaying a demo is a reset of
+  a test environment, not a second resolution.
+- Next improvement (not built): real login with roles (agent / supervisor); the reviewer
+  becomes the logged-in user, which is more trustworthy than a typed name.
