@@ -1,5 +1,13 @@
 # TelcoResolve
 
+> ## 🔴 Live demo (AWS EC2)
+> **http://52.77.35.83:8501**
+>
+> - Use plain **`http://`**. The demo has no HTTPS, so if your browser upgrades the link to `https://` and times out, retype it with `http`.
+> - The first page load can take up to a minute. Each complaint takes about 16 seconds to resolve.
+> - Try the sample complaints under **Resolve a complaint**, then open **Approvals** to approve a credit over $10.
+> - This is a temporary link for the project evaluation and will be taken down afterwards.
+
 An agentic AI workflow that resolves **real US telecom billing complaints**. It reads a
 customer's message, checks their account, applies the company's billing policy, finds the
 relevant FCC rules, drafts a reply with citations, verifies it, and **waits for a human to
@@ -63,9 +71,9 @@ Tests: `uv run pytest -q` · Evals: `uv run python -m evals.retrieval_eval`,
 `uv run python -m evals.understand_eval`, `uv run python -m evals.e2e_eval`
 
 ## Deploy on AWS EC2
-The same Docker image also runs on a single AWS EC2 instance using Docker Compose
-(`docker-compose.aws.yml`). No application code changes: the database stays on Neon,
-and the API and console run as two containers on the same host.
+The live demo above runs on a single AWS EC2 instance (Singapore, `ap-southeast-1`) using the
+same Docker image and Docker Compose (`docker-compose.aws.yml`). No application code changes:
+the database stays on Neon, and the API and console run as two containers on the same host.
 
 1. Launch an EC2 instance (Amazon Linux 2023, `t3.small`, 20 GiB disk) in `ap-southeast-1`,
    next to Neon. Open port 8501 (console) and port 22 (SSH / EC2 Instance Connect) in its security group.
