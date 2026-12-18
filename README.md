@@ -23,7 +23,7 @@ complaint ─► understand (LLM) ─► account tools ─► policy engine (cod
 | Hallucination checks | Citations must exist; credit must equal the policy engine's; every $ figure must come from evidence; no false promises; no PII |
 | Evaluation | Retrieval eval (4 modes), classification eval (prompt v1 → v2: 84% → 96%), end-to-end eval with safety metrics |
 | Failure handling | Retries with back-off, Groq `retry-after`, model fallback, token budget, graceful search degradation, safe "failed → human" |
-| Deployment | Docker, GitHub Actions CI, Render blueprint, Neon Postgres |
+| Deployment | Docker, GitHub Actions CI, Render blueprint, AWS EC2 (Docker Compose), Neon Postgres |
 
 **Money safety:** the LLM never decides amounts. A deterministic policy engine computes every
 credit from account data; the LLM only explains it, and code checks the explanation.
@@ -62,4 +62,26 @@ uv run streamlit run console/app.py                               # terminal 2
 Tests: `uv run pytest -q` · Evals: `uv run python -m evals.retrieval_eval`,
 `uv run python -m evals.understand_eval`, `uv run python -m evals.e2e_eval`
 
+## Deploy on AWS EC2
+The same Docker image also runs on a single AWS EC2 instance using Docker Compose
+(`docker-compose.aws.yml`). No application code changes: the database stays on Neon,
+and the API and console run as two containers on the same host.
+
+1. Launch an EC2 instance (Amazon Linux 2023, `t3.small`, 20 GiB disk) in `ap-southeast-1`,
+   next to Neon. Open port 8501 (console) and port 22 (SSH / EC2 Instance Connect) in its security group.
+2. Install Docker, git, the Docker Compose plugin and buildx 0.17 or newer.
+3. Clone this repo and create `.env` with `GROQ_API_KEY`, `JINA_API_KEY`, `DATABASE_URL`,
+   `API_KEY` and `DEMO_MODE=true`. Use the direct (non-pooler) Neon URL.
+4. Start it:
+   ```
+   docker compose -f docker-compose.aws.yml up -d --build
+   curl http://localhost:8000/health
+   ```
+5. Open `http://<public-ip>:8501` for the console.
+
+The console reaches the API inside the Compose network at `http://api:8000`, so port 8000
+does not need to be public. If the Neon database is shared with another deployment, "Reset demo"
+clears runs for both. Setup details and troubleshooting are in `AWS_MIGRATION_HANDOFF.md`.
+
 See `LEARNING.md` for every design decision and lesson, and `HANDOFF.md` for deployment.
+The AWS EC2 notes are in `AWS_MIGRATION_HANDOFF.md`.
