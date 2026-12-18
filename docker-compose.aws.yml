@@ -1,0 +1,25 @@
+services:
+  api:
+    build: .
+    image: telcoresolve:latest
+    env_file: .env
+    environment:
+      PORT: "8000"
+    ports: ["8000:8000"]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  console:
+    image: telcoresolve:latest
+    depends_on: [api]
+    environment:
+      APP_ROLE: console
+      PORT: "8501"
+      API_URL: http://api:8000
+      API_KEY: ${API_KEY}
+    ports: ["8501:8501"]
+    restart: unless-stopped
