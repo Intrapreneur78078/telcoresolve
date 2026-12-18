@@ -323,7 +323,21 @@ approval 100%, action 96%, issue type 96%, checks passed first draft 100%, ~2,75
 
 # PART B — MIGRATING TO AWS (the teammate's main task)
 
-## B0. Principles
+## B0. Current status (Dec 2026)
+
+- **Path 1 is DONE and live**: one EC2 `t3.small` (Amazon Linux 2023, 20 GiB gp3, Singapore
+  `ap-southeast-1`, tag `telcoresolve`) runs both containers with `docker-compose.aws.yml`
+  (currently only on the EC2 server; commit it via branch + PR). Console at `http://<public-ip>:8501`; API on the internal Compose network.
+- **Database: still Neon, shared with Render.** Both deployments use the same Neon database, so
+  **"Reset demo" on either one clears runs for both**, and a complaint handled on one shows as
+  "already handled" on the other.
+- **Render stays running** as the fallback until the evaluation is over.
+- The EC2 deployment uses the teammate's **own** Groq and Jina keys (separate free-tier limits).
+- No application code was changed for the migration; only `docker-compose.aws.yml` was added.
+- Still to do: attach an **Elastic IP**, tighten SSH to the EC2 Instance Connect prefix list (B1 step 1),
+  commit `docker-compose.aws.yml` via PR, run the full B3 checklist.
+
+## B0.1 Principles
 
 - **No application code changes are needed.** Same Docker image, same env var names, standard
   Postgres. Only infrastructure changes.
@@ -338,51 +352,73 @@ approval 100%, action 96%, issue type 96%, checks passed first draft 100%, ~2,75
 
 Choose one of two paths:
 
-| | Path 1: EC2 + docker compose | Path 2: ECR + App Runner (or ECS Fargate) + RDS |
+| | Path 1: EC2 + docker compose (LIVE) | Path 2: ECR + ECS Express Mode + RDS/Neon |
 |---|---|---|
 | Effort | ~2–3 hours | ~half a day |
-| Cost | Cheapest (free-tier/credit eligible instance) | App Runner/Fargate/RDS are usually NOT free |
+| Cost | Cheapest (free-tier/credit eligible instance) | Fargate + load balancer (+ RDS) are usually NOT free |
 | Ops | You manage one VM | Managed, autoscaling, cloud-native |
 | Best for | Demo week on free credits | Showing production-style AWS architecture |
 
 ---
 
-## B1. Path 1 — single EC2 instance with docker compose (cheapest)
+## B1. Path 1 — single EC2 instance with docker compose (LIVE; how it was done)
 
 ### 1. Launch the instance
-- EC2 → Launch instance: Amazon Linux 2023, a free-tier/credit eligible small type
-  (e.g. `t3.micro`/`t2.micro` depending on the account; 1 GB RAM is tight — add swap, below).
-- Storage 20–30 GB gp3. Key pair for SSH (or use EC2 Instance Connect / SSM Session Manager).
-- Security group inbound: 22 (your IP only), 8000 (API), 8501 (console). Later, prefer 80/443 via
-  a reverse proxy.
-- Tag: `project=telcoresolve`.
+- EC2 → Launch instance in **ap-southeast-1**: Amazon Linux 2023, **`t3.small`** (2 GB RAM; a
+  1 GB instance needs swap, see step 2), 20 GiB gp3, tag `project=telcoresolve`.
+- Access: **EC2 Instance Connect from the browser** (no key pair needed).
+- Security group inbound:
+  | Port | Source | Why |
+  |---|---|---|
+  | 22 | **prefix list `com.amazonaws.ap-southeast-1.ec2-instance-connect`** | Browser-based Instance Connect. Do NOT use 0.0.0.0/0, and "My IP" blocks the browser client. |
+  | 8501 | 0.0.0.0/0 (demo) | Streamlit console |
+  | 8000 | **not opened** | The console reaches the API over the Compose network (`http://api:8000`); open it only if someone must call the API or `/docs` from outside |
+- After launch: **allocate an Elastic IP and associate it** with the instance, so the public address
+  survives stop/start (an unassociated Elastic IP is billed; release it at teardown).
 
-### 2. Install Docker + compose
+### 2. Install Docker, Compose and a recent Buildx
 ```bash
 sudo dnf update -y
 sudo dnf install -y docker git
 sudo systemctl enable --now docker
 sudo usermod -aG docker ec2-user && newgrp docker
-# compose plugin
+
 sudo mkdir -p /usr/local/lib/docker/cli-plugins
+# Compose plugin
 sudo curl -SL https://github.com/docker/compose/releases/latest/download/docker-compose-linux-x86_64 \
   -o /usr/local/lib/docker/cli-plugins/docker-compose
 sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
-# 1 GB instances: add 2 GB swap so the build does not run out of memory
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-echo '/swapfile swap swap defaults 0 0' | sudo tee -a /etc/fstab
+# Buildx: Amazon Linux 2023's buildx was too old ("compose build requires buildx 0.17.0 or later")
+sudo curl -SL https://github.com/docker/buildx/releases/download/v0.19.3/buildx-v0.19.3.linux-amd64 \
+  -o /usr/local/lib/docker/cli-plugins/docker-buildx
+sudo chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
+docker compose version && docker buildx version
+
+# Only on 1 GB instances: 2 GB swap so the image build does not run out of memory
+# sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+# echo '/swapfile swap swap defaults 0 0' | sudo tee -a /etc/fstab
 ```
 
-### 3. Get the code and secrets
+### 3. Get the code and write `.env` IN THE REPO FOLDER
 ```bash
 git clone https://github.com/Intrapreneur78078/telcoresolve.git
-cd telcoresolve
-nano .env   # GROQ_API_KEY, JINA_API_KEY, DATABASE_URL (Neon), API_KEY, DEMO_MODE=true
+cd ~/telcoresolve                 # .env and the compose file must be here, not in ~
+nano .env                         # save with Ctrl+O, Enter, then Ctrl+X
 chmod 600 .env
 ```
-(Better: store secrets in SSM Parameter Store and write `.env` from it at boot. Fine to start simple.)
+`.env` contains exactly: `GROQ_API_KEY`, `JINA_API_KEY`, `DATABASE_URL`, `API_KEY`, `DEMO_MODE=true`.
+- `DATABASE_URL`: the **direct** Neon connection string (not the `-pooler` host). The pooled URL has
+  not been tested with the LangGraph checkpointer.
+- `API_KEY`: generate one: `openssl rand -hex 24`.
 
-### 4. Add `docker-compose.aws.yml` (create this file in the repo, in a PR)
+Check `.env` WITHOUT printing secrets (names and value lengths only):
+```bash
+ls -la ~/telcoresolve/.env                       # must exist (not .env.save)
+awk -F= '{print $1, length($0)-length($1)-1}' .env
+```
+A value length like 33 for `DATABASE_URL` usually means placeholder text, not a real URL.
+
+### 4. `docker-compose.aws.yml` (commit it to the repo via branch + PR)
 ```yaml
 services:
   api:
@@ -391,7 +427,7 @@ services:
     env_file: .env
     environment:
       PORT: "8000"
-    ports: ["8000:8000"]
+    ports: ["8000:8000"]          # published on the host; NOT opened in the security group
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/health')"]
@@ -405,160 +441,160 @@ services:
     environment:
       APP_ROLE: console
       PORT: "8501"
-      API_URL: http://api:8000          # internal docker network name, not localhost
-      API_KEY: ${API_KEY}
+      API_URL: http://api:8000          # Compose network name, not localhost
+      API_KEY: ${API_KEY}                # read from .env by compose
     ports: ["8501:8501"]
     restart: unless-stopped
 ```
-Note: the console needs only `API_URL` and `API_KEY`; it never needs the database or LLM keys.
-`${API_KEY}` is read from `.env` by compose.
+The console gets only `API_URL` and `API_KEY`; it never sees the database or LLM keys.
 
 ### 5. Run and verify
 ```bash
+cd ~/telcoresolve
 docker compose -f docker-compose.aws.yml up -d --build
 docker compose -f docker-compose.aws.yml ps
-curl http://localhost:8000/health          # {"status":"ok","db":true,...}
+curl http://localhost:8000/health          # {"status":"ok","db":true,"version":"0.1.0"}
+docker compose -f docker-compose.aws.yml logs --tail 50 api
 ```
-Open `http://<EC2-public-IP>:8501` (console) and `http://<EC2-public-IP>:8000/docs`.
+Open `http://<elastic-ip>:8501`.
 
-### 6. Optional hardening
-- HTTPS: put **Caddy** in front (automatic Let's Encrypt with a domain) and close 8000/8501 to the world.
-- Logs to CloudWatch: `logging: driver: awslogs` per service + an instance role with
-  `CloudWatchLogsFullAccess` (or a narrower policy).
-- Auto-start after reboot is covered by `restart: unless-stopped` + docker enabled at boot.
+### 6. Troubleshooting (all of these happened once)
+| Symptom | Cause | Fix |
+|---|---|---|
+| `compose build requires buildx 0.17.0 or later` | Old buildx on Amazon Linux 2023 | Install buildx v0.19.3 (step 2) |
+| Compose says `.env` not found / API gets no keys | nano exited without a normal save and wrote `.env.save`, or `.env` is in `~` | `mv .env.save .env`; keep `.env` in `~/telcoresolve` |
+| `sqlalchemy.exc.ArgumentError: Could not parse SQLAlchemy URL` | `DATABASE_URL` still holds placeholder text | Paste the real Neon URL; check with the `awk` line |
+| `no configuration file provided` | Compose file created in `~` instead of the repo folder | `cd ~/telcoresolve` and use `-f docker-compose.aws.yml` |
+| Browser Instance Connect fails | SSH not allowed from the Instance Connect range | Allow port 22 from the `ec2-instance-connect` prefix list |
+| Public IP changed after stop/start | No Elastic IP | Associate an Elastic IP |
 
-### 7. Update after a new commit
+### 7. Hardening (optional)
+- HTTPS: **Caddy** in front with a domain (automatic Let's Encrypt), then close 8501 to the world.
+- Logs to CloudWatch: `logging: driver: awslogs` per service + an instance role allowed to write logs.
+
+### 8. Update after a new commit
 ```bash
-cd telcoresolve && git pull && docker compose -f docker-compose.aws.yml up -d --build
+cd ~/telcoresolve && git pull && docker compose -f docker-compose.aws.yml up -d --build
 ```
 
----
+## B2. Path 2 — ECR + ECS Express Mode (+ RDS or Neon) (production-style, NOT built yet)
 
-## B2. Path 2 — ECR + App Runner (or ECS Fargate) + RDS (production-style)
+> **App Runner is closed to new AWS customers since 30 April 2026** (existing customers can keep
+> using it). AWS recommends **Amazon ECS Express Mode** instead: you give it a container image, a
+> task execution role and an infrastructure role, and it creates a Fargate service with an HTTPS
+> URL, an Application Load Balancer, auto scaling, monitoring and networking. Express Mode itself
+> is free; you pay for Fargate, the load balancer, CloudWatch and data transfer. Express services
+> with the same networking configuration can share one load balancer. Verify commands against the
+> current AWS docs before running them; this capability is new.
 
 ### Architecture
 ```
-GitHub Actions ──(OIDC role)──► ECR (image) ──► App Runner service "telcoresolve-api"
-                                            └─► App Runner service "telcoresolve-console" (APP_ROLE=console)
-App Runner ──(VPC connector)──► RDS Postgres 16 + pgvector (private subnets)   [or keep Neon]
-Secrets Manager ──► env vars (GROQ_API_KEY, JINA_API_KEY, DATABASE_URL, API_KEY)
-CloudWatch Logs ◄── both services (automatic with App Runner)
+GitHub Actions ──(OIDC role)──► ECR image ──► ECS Express service "telcoresolve-api"      (port 8000, /health)
+                                          └─► ECS Express service "telcoresolve-console"  (APP_ROLE=console)
+Secrets Manager ──► secrets in the task (GROQ_API_KEY, JINA_API_KEY, DATABASE_URL, API_KEY)
+Database: keep Neon (simplest)  or  RDS Postgres 16 + pgvector in the same VPC
+CloudWatch Logs ◄── both services
 ```
 
-### Step 1 — ECR repository and first image push
+### Step 1 — ECR repository and image
 ```bash
 export AWS_REGION=ap-southeast-1
 export ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
 aws ecr create-repository --repository-name telcoresolve --region $AWS_REGION \
   --image-scanning-configuration scanOnPush=true --tags Key=project,Value=telcoresolve
-
 aws ecr get-login-password --region $AWS_REGION | \
   docker login --username AWS --password-stdin $ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
-
-# --platform matters on Apple Silicon Macs (App Runner/Fargate run linux/amd64 by default)
 docker build --platform linux/amd64 -t telcoresolve:latest .
 docker tag telcoresolve:latest $ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/telcoresolve:latest
 docker push $ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com/telcoresolve:latest
 ```
+The image is x86_64 (`linux/amd64`). Run the services on x86_64, or build an ARM64 image if you
+choose ARM64 (`--cpu-architecture`).
 
-### Step 2 — Database: keep Neon, or move to RDS
-**Option A (simplest): keep Neon.** Nothing to do; reuse `DATABASE_URL`. Keep AWS in Singapore.
+### Step 2 — Database
+- **Keep Neon** (recommended for the demo): reuse the direct `DATABASE_URL`; nothing to migrate.
+- **Or RDS Postgres 16** (private, same VPC as the services): `CREATE EXTENSION IF NOT EXISTS vector;`
+  then either rebuild (`seed_db.py --reset` + `build_index.py` with the RDS `DATABASE_URL`) or copy
+  (`pg_dump --no-owner --no-acl -Fc` from Neon → `pg_restore --no-owner --no-acl` into RDS).
+  The agent's own tables and LangGraph checkpoint tables are created when the API starts.
 
-**Option B: RDS Postgres 16 with pgvector**
-1. RDS → Create database → PostgreSQL 16 → smallest instance class your plan allows
-   (e.g. `db.t4g.micro`), 20 GB gp3, **not publicly accessible**, in the default VPC's private
-   subnets, security group `rds-telcoresolve` (inbound 5432 only from the app's security group /
-   VPC connector).
-2. Connect once (from a bastion/EC2 in the VPC, or temporarily via psql with access) and run:
-   ```sql
-   CREATE EXTENSION IF NOT EXISTS vector;
-   ```
-3. Load data — two ways:
-   - **Rebuild (recommended, data is reproducible):**
-     ```bash
-     DATABASE_URL=postgresql://...rds... uv run python scripts/seed_db.py --reset
-     DATABASE_URL=postgresql://...rds... uv run python scripts/build_index.py
-     ```
-     Run records, credits, audit and LangGraph checkpoint tables are created automatically when
-     the API starts (`Base.metadata.create_all` + `PostgresSaver.setup()`).
-   - **Copy everything from Neon** (keeps history):
-     ```bash
-     pg_dump "$NEON_URL" --no-owner --no-acl -Fc -f telcoresolve.dump
-     pg_restore --no-owner --no-acl -d "$RDS_URL" telcoresolve.dump
-     ```
-4. New `DATABASE_URL` = `postgresql://USER:PASS@<rds-endpoint>:5432/<db>?sslmode=require`.
-
-### Step 3 — Secrets Manager
+### Step 3 — Secrets
 ```bash
 aws secretsmanager create-secret --name telcoresolve/GROQ_API_KEY --secret-string '...'
 aws secretsmanager create-secret --name telcoresolve/JINA_API_KEY --secret-string '...'
 aws secretsmanager create-secret --name telcoresolve/DATABASE_URL --secret-string '...'
 aws secretsmanager create-secret --name telcoresolve/API_KEY --secret-string "$(openssl rand -hex 24)"
 ```
-(Type values in your own terminal, never in chat. Add `--tags Key=project,Value=telcoresolve`.)
-Create an **instance role** for App Runner with `secretsmanager:GetSecretValue` on
-`arn:aws:secretsmanager:ap-southeast-1:<account>:secret:telcoresolve/*`.
+Type values in your own terminal only.
 
-### Step 4 — App Runner: API service
-Console: App Runner → Create service →
-- Source: **Container registry → Amazon ECR**, image `telcoresolve:latest`, ECR access role
-  (App Runner can create it), **Deployment trigger: Automatic** (redeploys on every push to ECR).
-- Port: **8000**. Start command: leave empty (image runs `sh start.sh` → API).
-- Environment: secrets from Secrets Manager for `GROQ_API_KEY`, `JINA_API_KEY`, `DATABASE_URL`,
-  `API_KEY`; plain `DEMO_MODE=true` (false outside demos).
-- Instance: 1 vCPU / 2 GB is comfortable (0.25 vCPU / 0.5 GB is the floor; the API uses ~250–350 MB).
-- Health check: HTTP, path `/health`.
-- Networking: if RDS → outgoing traffic via a **VPC connector** in the RDS VPC (private subnets,
-  security group allowed by `rds-telcoresolve`). Note: with a VPC connector, outbound internet
-  (Groq/Jina) needs a NAT gateway (which costs money) — **this is the main reason to keep Neon
-  for a free/cheap demo.** With Neon, use the default public networking.
-- Instance role: the one from Step 3.
+### Step 4 — IAM roles (from the AWS Express Mode tutorial)
+```bash
+aws iam create-role --role-name ecsTaskExecutionRole --assume-role-policy-document '{
+  "Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ecs-tasks.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam create-role --role-name ecsInfrastructureRoleForExpressServices --assume-role-policy-document '{
+  "Version":"2012-10-17","Statement":[{"Sid":"AllowAccessInfrastructureForECSExpressServices","Effect":"Allow","Principal":{"Service":"ecs.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name ecsTaskExecutionRole \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+aws iam attach-role-policy --role-name ecsInfrastructureRoleForExpressServices \
+  --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSInfrastructureRoleforExpressGatewayServices
+```
+Also give `ecsTaskExecutionRole` an inline policy allowing `secretsmanager:GetSecretValue` on
+`arn:aws:secretsmanager:ap-southeast-1:<ACCOUNT_ID>:secret:telcoresolve/*` (the managed policy does
+not cover your secrets). IAM is eventually consistent: if the first create fails with
+"Unable to assume the service linked role", wait a minute and retry.
 
-Verify: `https://<api-id>.ap-southeast-1.awsapprunner.com/health`.
+### Step 5 — The API service
+```bash
+REG=$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+SM=arn:aws:secretsmanager:$AWS_REGION:$ACCOUNT_ID:secret
+aws ecs create-express-gateway-service \
+  --service-name telcoresolve-api \
+  --execution-role-arn arn:aws:iam::$ACCOUNT_ID:role/ecsTaskExecutionRole \
+  --infrastructure-role-arn arn:aws:iam::$ACCOUNT_ID:role/ecsInfrastructureRoleForExpressServices \
+  --primary-container '{"image":"'$REG'/telcoresolve:latest","containerPort":8000,
+     "environment":[{"name":"PORT","value":"8000"},{"name":"DEMO_MODE","value":"true"}],
+     "secrets":[{"name":"GROQ_API_KEY","valueFrom":"'$SM':telcoresolve/GROQ_API_KEY"},
+                {"name":"JINA_API_KEY","valueFrom":"'$SM':telcoresolve/JINA_API_KEY"},
+                {"name":"DATABASE_URL","valueFrom":"'$SM':telcoresolve/DATABASE_URL"},
+                {"name":"API_KEY","valueFrom":"'$SM':telcoresolve/API_KEY"}]}' \
+  --cpu 1 --memory 2 \
+  --health-check-path "/health" \
+  --scaling-target '{"minTaskCount":1,"maxTaskCount":2}' \
+  --monitor-resources
+```
+- Set `--health-check-path /health` explicitly: the default path is `/ping`, which our API does not have.
+- The `secrets` entry format (`name` + `valueFrom` with the secret ARN, which AWS may need with its
+  random suffix) follows the usual ECS container-definition format; check the current
+  `create-express-gateway-service` CLI reference before running.
+- `--scaling-target` min 1 keeps cost down for a demo (the AWS tutorial uses min 3).
+- The URL has the form `https://<service-name>.ecs.<region>.on.aws/`; check it and the status with
+  `aws ecs describe-express-gateway-service --service-arn <arn>`.
+- With RDS: pass `--network-configuration` with private subnets and a security group RDS allows.
 
-### Step 5 — App Runner: console service
-Same image, second service:
-- Port **8000** (start.sh uses `$PORT`, default 8000 — App Runner routes to the configured port).
-- Env: `APP_ROLE=console`, `API_URL=https://<api service URL>` (no trailing slash),
-  `API_KEY` = same secret as the API.
-- Health check: TCP (Streamlit serves `/` HTML; HTTP path `/` also works).
-- No database or LLM secrets needed.
-
-### Step 6 — ECS Fargate alternative (if App Runner is unavailable or you want ECS)
-- ECS cluster (Fargate) → 2 task definitions from the same ECR image (API; console with
-  `APP_ROLE=console`), secrets via `secrets` → Secrets Manager ARNs, `awslogs` log driver.
-- An Application Load Balancer with two target groups (API health check `/health`) or path/host rules.
-- Services in public subnets with public IP (or private + NAT). More moving parts than App Runner.
+### Step 6 — The console service
+Same image, second service: `--service-name telcoresolve-console`, `containerPort` 8000,
+environment `APP_ROLE=console`, `PORT=8000`, `API_URL=https://<api service URL>` (no trailing slash),
+secret `API_KEY` only, `--health-check-path "/"` (Streamlit serves HTML at `/`).
 
 ### Step 7 — CI/CD: GitHub Actions → ECR with OIDC (no stored AWS keys)
 1. IAM → Identity providers → add `token.actions.githubusercontent.com` (audience `sts.amazonaws.com`).
-2. IAM role `github-telcoresolve-deploy`, trust policy restricted to this repo + main branch:
+2. Role `github-telcoresolve-deploy`, trust restricted to this repo's main branch:
    ```json
-   {
-     "Version": "2012-10-17",
-     "Statement": [{
-       "Effect": "Allow",
-       "Principal": {"Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"},
-       "Action": "sts:AssumeRoleWithWebIdentity",
-       "Condition": {
-         "StringEquals": {"token.actions.githubusercontent.com:aud": "sts.amazonaws.com"},
-         "StringLike": {"token.actions.githubusercontent.com:sub": "repo:Intrapreneur78078/telcoresolve:ref:refs/heads/main"}
-       }
-     }]
-   }
+   {"Version":"2012-10-17","Statement":[{"Effect":"Allow",
+     "Principal":{"Federated":"arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"},
+     "Action":"sts:AssumeRoleWithWebIdentity",
+     "Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com"},
+                  "StringLike":{"token.actions.githubusercontent.com:sub":"repo:Intrapreneur78078/telcoresolve:ref:refs/heads/main"}}}]}
    ```
-   Permissions: ECR push to the `telcoresolve` repository only (`ecr:GetAuthorizationToken`,
-   `ecr:BatchCheckLayerAvailability`, `ecr:InitiateLayerUpload`, `ecr:UploadLayerPart`,
-   `ecr:CompleteLayerUpload`, `ecr:PutImage`, `ecr:BatchGetImage`).
-3. Add a job to `.github/workflows/ci.yml` (runs only after tests pass, only on main):
+   Permissions: push to the `telcoresolve` ECR repository only, plus
+   `ecs:UpdateExpressGatewayService` on the two services if CI should roll them.
+3. Job in `.github/workflows/ci.yml`, after tests, only on pushes to main:
    ```yaml
      deploy:
        needs: test
        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
        runs-on: ubuntu-latest
-       permissions:
-         id-token: write
-         contents: read
+       permissions: {id-token: write, contents: read}
        steps:
          - uses: actions/checkout@v4
          - uses: aws-actions/configure-aws-credentials@v4
@@ -570,26 +606,21 @@ Same image, second service:
          - run: |
              IMAGE=${{ steps.ecr.outputs.registry }}/telcoresolve
              docker build -t $IMAGE:${{ github.sha }} -t $IMAGE:latest .
-             docker push $IMAGE:${{ github.sha }}
-             docker push $IMAGE:latest
+             docker push $IMAGE:${{ github.sha }} && docker push $IMAGE:latest
    ```
-   App Runner's automatic deployment picks up the new `latest` image. Tagging with the commit SHA
-   gives an easy rollback target.
+   Then roll the services to the new image with `aws ecs update-express-gateway-service`
+   (`--primary-container` with the SHA-tagged image). The SHA tag is also the rollback target.
 
 ### Step 8 — Observability
-- App Runner sends stdout/stderr to **CloudWatch Logs** automatically (the API logs every request
-  with status and milliseconds).
-- Add CloudWatch alarms: 5xx count on the API, health check failures.
-- Optional: a metric filter on `"DEMO RESET"` and on `"failed"` runs.
-
----
+Logs go to CloudWatch Logs; add alarms on load-balancer 5xx and unhealthy targets.
 
 ## B3. Verification checklist (either path)
 
 1. `GET /health` → `{"status":"ok","db":true}`
 2. `GET /docs` loads
 3. Console loads (wait ~1 min on first load if the service was idle)
-4. History → Demo tools → Reset demo (if you want fresh samples)
+4. History → Demo tools → Reset demo (if you want fresh samples). **Warning:** the database is
+   shared with Render, so this also resets the Render deployment
 5. Resolve **Cox "internet out for 28 hours"** → credit $2.67, automatic, Done
 6. Resolve **Sprint "$15 late payment"** → waiting for approval → Approvals → enter name → Approve →
    Done; History shows your name
@@ -600,27 +631,29 @@ Same image, second service:
 
 ## B4. Rollback
 
-- App Runner: Deployments → redeploy a previous image tag (commit SHA), or switch back to Render
-  (Render services stay untouched until deleted).
+- ECS Express Mode: update the service to the previous image tag (commit SHA), or switch back to
+  Render (Render services stay untouched until deleted).
 - EC2: `git checkout <previous-commit> && docker compose -f docker-compose.aws.yml up -d --build`.
 - Database: the Neon database is unchanged unless you migrated with writes; keep it until AWS is verified.
 
-## B5. Teardown after the demo (avoid surprise bills)
+## B5. Teardown after the evaluation (avoid surprise bills)
 
-- App Runner services (or ECS services, ALB, task definitions), ECR repository images,
-  RDS instance (**+ final snapshot only if needed; snapshots also cost**), NAT gateways (expensive),
-  Secrets Manager secrets, CloudWatch log groups, EC2 instance + its EBS volume + Elastic IP,
-  IAM roles created for this project.
-- Use **Resource Groups → Tag Editor** filtered by `project=telcoresolve` to find everything.
-- Check the Billing console the next day.
-
----
+1. **EC2: terminate (not stop)** the instance and confirm its 20 GiB volume is deleted.
+2. **Release the Elastic IP** (an unattached Elastic IP is billed).
+3. Path 2 resources if created: ECS Express services (`aws ecs delete-express-gateway-service`),
+   load balancers, ECR images, RDS instance (snapshots also cost), NAT gateways, Secrets Manager
+   secrets, CloudWatch log groups, IAM roles for this project.
+4. **Rotate the Neon `neondb_owner` password** (it was shared over chat), then update
+   `DATABASE_URL` on Render (and anywhere else still running).
+5. Optionally revoke the Groq and Jina keys used on EC2.
+6. Find leftovers with **Resource Groups → Tag Editor** (`project=telcoresolve`); check Billing the next day.
 
 # PART C — GOOD FIRST TASKS FOR THE TEAMMATE (each = one PR)
 
 | Task | Acceptance criteria |
 |---|---|
-| AWS deployment (Part B) | Checklist B3 passes on AWS; `docker-compose.aws.yml` or App Runner notes committed; HANDOFF.md updated |
+| AWS deployment, Path 1 (EC2) | DONE: live on EC2. Remaining: Elastic IP, SSH via prefix list, full B3 checklist |
+| AWS deployment, Path 2 (ECS Express Mode) | Optional: B2 working end to end; notes in HANDOFF.md |
 | CI/CD to ECR via OIDC | Push to main builds + pushes image with SHA tag; no AWS keys stored in GitHub |
 | Held-out evaluation set | 20 NEW real complaints from `data/complaints_sample.jsonl`, labelled with expected outcomes **before** running; e2e eval on them; results + findings in `evals/results/` and LEARNING.md |
 | "Credited line" fix | A bill line credited once cannot be credited again by a different complaint; tests added; answer key still 25/25 |

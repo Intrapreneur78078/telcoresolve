@@ -89,7 +89,6 @@ the database stays on Neon, and the API and console run as two containers on the
 
 The console reaches the API inside the Compose network at `http://api:8000`, so port 8000
 does not need to be public. If the Neon database is shared with another deployment, "Reset demo"
-clears runs for both. Setup details and troubleshooting are in `AWS_MIGRATION_HANDOFF.md`.
+clears runs for both. Setup details and troubleshooting are in `HANDOFF.md`.
 
 See `LEARNING.md` for every design decision and lesson, and `HANDOFF.md` for deployment.
-The AWS EC2 notes are in `AWS_MIGRATION_HANDOFF.md`.
